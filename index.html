@@ -6,7 +6,7 @@
 
   <!-- iOS: abrir como "app" desde Home Screen -->
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Baseball">
+  <meta name="apple-mobile-web-app-title" content="BT">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#000000">
 
@@ -75,7 +75,7 @@
 
     .panel{
       border: 2px solid var(--border);
-      background: #000; /* TRUE BLACK */
+      background: #000;
       color: #fff;
       text-align:center;
       user-select:none;
@@ -171,13 +171,17 @@
       min-height: 0;
     }
 
+    /* TOP BAR: EQUIPO (izq) | TIMER (centro) | COMIENZO/FINAL (der) */
     .scoreTopBar{
-      display:flex;
-      justify-content:flex-end;
+      display:grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items:center;
+      gap: 10px;
       margin-bottom: 8px;
     }
 
     .editBtn{
+      justify-self:start;
       border:2px solid #fff;
       background:#000;
       color:#fff;
@@ -187,8 +191,44 @@
       border-radius: 8px;
       touch-action: manipulation;
       line-height: 1;
+      white-space: nowrap;
     }
     .editBtn:active{ transform: translateY(1px); }
+
+    .timerDisplay{
+      justify-self:center;
+      font-weight: 900;
+      letter-spacing: .5px;
+      font-size: 13px;
+      padding: 6px 8px;
+      border: 2px solid #fff;
+      border-radius: 8px;
+      line-height: 1;
+      width: 86px;                 /* fijo */
+      text-align:center;
+      font-variant-numeric: tabular-nums; /* números parejos */
+    }
+
+    .timerBtn{
+      justify-self:end;
+      border:2px solid #fff;
+      background:#fff;
+      color:#000;
+      font-weight:900;
+      padding: 6px 0;              /* fijo */
+      width: 92px;                 /* fijo: COMIENZO / FINAL */
+      text-align:center;
+      cursor:pointer;
+      border-radius: 8px;
+      touch-action: manipulation;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .timerBtn.running{
+      background:#000;
+      color:#fff;
+    }
+    .timerBtn:active{ transform: translateY(1px); }
 
     table{
       border-collapse: collapse;
@@ -364,6 +404,8 @@
       }
       .runBtn, .undoBtn, .newBtn{ padding: 8px 0; }
       .editBtn{ padding: 5px 9px; }
+      .timerBtn{ padding: 5px 0; width: 92px; }
+      .timerDisplay{ padding: 5px 7px; font-size: 12.5px; width: 86px; }
     }
 
     button{ font-family: inherit; }
@@ -373,7 +415,7 @@
 <body>
   <div class="frame">
     <div class="grid">
-      <!-- INNING -->
+      <!-- ENTRADA -->
       <div class="panel inning">
         <div class="title">ENTRADA</div>
         <div class="btnRow">
@@ -437,7 +479,9 @@
     <div class="scoreWrap">
       <div>
         <div class="scoreTopBar">
-          <button class="editBtn" id="editTeamsBtn">EDITAR EQUIPOS</button>
+          <button class="editBtn" id="editTeamsBtn">EQUIPOS</button>
+          <div class="timerDisplay" id="timerDisplay">00:00</div>
+          <button class="timerBtn" id="timerBtn">COMIENZO</button>
         </div>
 
         <table id="scoreTable">
@@ -484,7 +528,7 @@
         </div>
 
         <div class="controlRow">
-          <button class="undoBtn" id="undoBtn" disabled>DESHACER</button>
+          <button class="undoBtn" id="undoBtn" disabled>UNDO</button>
           <button class="newBtn" id="newGame">NUEVO PARTIDO</button>
         </div>
       </div>
@@ -551,8 +595,12 @@
     const cancelTeams = document.getElementById("cancelTeams");
     const saveTeams   = document.getElementById("saveTeams");
 
+    // Timer UI
+    const timerDisplay = document.getElementById("timerDisplay");
+    const timerBtn = document.getElementById("timerBtn");
+
     // ====== Estado ======
-    const STORAGE_KEY = "baseball_tracker_final_teams_v1";
+    const STORAGE_KEY = "baseball_tracker_final_center_timer_v1";
 
     const defaultState = () => ({
       inning: 1,
@@ -561,7 +609,8 @@
       balls: 0,
       strikes: 0,
       teams: { visit: "Visita", home: "Local" },
-      runs: { visit: Array(9).fill(0), home: Array(9).fill(0) }
+      runs: { visit: Array(9).fill(0), home: Array(9).fill(0) },
+      timer: { running: false, startEpoch: null, elapsedMs: 0 }
     });
 
     function loadState(){
@@ -575,7 +624,6 @@
         s.runs.visit = (s.runs.visit.concat(Array(9).fill(0))).slice(0,9);
         s.runs.home  = (s.runs.home.concat(Array(9).fill(0))).slice(0,9);
 
-        // compat: si venías de una versión sin teams
         if(!s.teams || typeof s.teams !== "object"){
           s.teams = { visit: "Visita", home: "Local" };
         } else {
@@ -583,15 +631,29 @@
           s.teams.home  = (s.teams.home ?? "Local");
         }
 
-        return { ...defaultState(), ...s, teams: s.teams, runs: { visit: s.runs.visit, home: s.runs.home } };
+        if(!s.timer || typeof s.timer !== "object"){
+          s.timer = { running:false, startEpoch:null, elapsedMs:0 };
+        } else {
+          s.timer.running = !!s.timer.running;
+          s.timer.startEpoch = (typeof s.timer.startEpoch === "number") ? s.timer.startEpoch : null;
+          s.timer.elapsedMs = (typeof s.timer.elapsedMs === "number") ? s.timer.elapsedMs : 0;
+        }
+
+        return {
+          ...defaultState(),
+          ...s,
+          teams: s.teams,
+          runs: { visit: s.runs.visit, home: s.runs.home },
+          timer: s.timer
+        };
       }catch(e){ return defaultState(); }
     }
 
     let state = loadState();
     function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 
+    // ====== Helpers ======
     const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-
     function resetCount(){ state.balls = 0; state.strikes = 0; }
     function currentTeam(){ return state.half === "top" ? "visit" : "home"; }
     function setHalf(half){ state.half = half; resetCount(); }
@@ -625,50 +687,43 @@
       }
     }
 
+    // Agregar un out (y resetear cuenta). Si 2->0 avanza medio inning
     function addOut(){
       if(state.outs === 2){
         state.outs = 0;
-        advanceHalfInning();
+        advanceHalfInning(); // incluye resetCount por setHalf/setInning
       } else {
         state.outs += 1;
         resetCount();
       }
     }
 
+    // inning pasado => mostrar 0
     function isPastInningForTeam(team, inn){
       if(inn < state.inning) return true;
       if(inn > state.inning) return false;
       return (state.half === "bot" && team === "visit");
     }
 
-    // ====== UNDO (historial) ======
+    // ====== UNDO ======
     const historyStack = [];
     const MAX_HISTORY = 60;
 
-    function snapshotState(){
-      return JSON.parse(JSON.stringify(state));
-    }
-
+    function snapshotState(){ return JSON.parse(JSON.stringify(state)); }
     function pushHistory(){
       historyStack.push(snapshotState());
       if(historyStack.length > MAX_HISTORY) historyStack.shift();
-      updateUndoUI();
+      undoBtn.disabled = historyStack.length === 0;
     }
-
     function undo(){
       if(historyStack.length === 0) return;
       state = historyStack.pop();
-      updateUndoUI();
+      undoBtn.disabled = historyStack.length === 0;
       render();
     }
-
     function clearHistory(){
       historyStack.length = 0;
-      updateUndoUI();
-    }
-
-    function updateUndoUI(){
-      undoBtn.disabled = historyStack.length === 0;
+      undoBtn.disabled = true;
     }
 
     // ====== Feedback (best-effort) ======
@@ -687,12 +742,10 @@
       document.body.appendChild(input);
       hapticSwitch = input;
     }
-
     function hapticTap(){
       try{ if (navigator.vibrate) { navigator.vibrate(10); return; } }catch(e){}
       try{ ensureHapticSwitch(); hapticSwitch.click(); }catch(e){}
     }
-
     function pressFx(el){
       try{
         el.animate(
@@ -701,11 +754,9 @@
         );
       }catch(e){}
     }
-
     function wireGlobalFeedback(){
       const handler = (ev) => {
         const btn = ev.currentTarget;
-        // si modal abierto, no dispares haptic en botones del fondo
         hapticTap();
         pressFx(btn);
       };
@@ -721,47 +772,104 @@
       homeInput.value  = state.teams.home  ?? "Local";
       teamsModalOverlay.classList.add("show");
       teamsModalOverlay.setAttribute("aria-hidden", "false");
-
-      // Foco al primer campo (en iPhone abre teclado)
       setTimeout(() => visitInput.focus(), 50);
     }
-
     function closeTeamsModal(){
       teamsModalOverlay.classList.remove("show");
       teamsModalOverlay.setAttribute("aria-hidden", "true");
-      // Cerrar teclado
       visitInput.blur();
       homeInput.blur();
     }
-
     function saveTeamsFromModal(){
       const v = (visitInput.value || "").trim() || "Visita";
       const h = (homeInput.value  || "").trim() || "Local";
-
-      pushHistory(); // para UNDO
+      pushHistory();
       state.teams.visit = v;
       state.teams.home  = h;
-
       closeTeamsModal();
       render();
     }
-
-    // cerrar tocando afuera
     teamsModalOverlay.addEventListener("click", (e) => {
       if(e.target === teamsModalOverlay) closeTeamsModal();
     });
-
     editTeamsBtn.addEventListener("click", () => openTeamsModal());
     cancelTeams.addEventListener("click", () => closeTeamsModal());
     saveTeams.addEventListener("click", () => saveTeamsFromModal());
+    homeInput.addEventListener("keydown", (e) => { if(e.key === "Enter") saveTeamsFromModal(); });
+    visitInput.addEventListener("keydown", (e) => { if(e.key === "Enter") homeInput.focus(); });
 
-    // Enter en teclado -> guardar (en iOS puede mandar "Done")
-    homeInput.addEventListener("keydown", (e) => {
-      if(e.key === "Enter") saveTeamsFromModal();
-    });
-    visitInput.addEventListener("keydown", (e) => {
-      if(e.key === "Enter") homeInput.focus();
-    });
+    // ====== Timer ======
+    let timerInterval = null;
+
+    function getTimerElapsedMs(){
+      const t = state.timer;
+      if(t.running && typeof t.startEpoch === "number"){
+        return t.elapsedMs + (Date.now() - t.startEpoch);
+      }
+      return t.elapsedMs;
+    }
+
+    function formatMs(ms){
+      const totalSeconds = Math.floor(ms / 1000);
+      const s = totalSeconds % 60;
+      const totalMinutes = Math.floor(totalSeconds / 60);
+      const m = totalMinutes % 60;
+      const h = Math.floor(totalMinutes / 60);
+      const pad2 = (n) => String(n).padStart(2,"0");
+      if(h > 0) return `${h}:${pad2(m)}:${pad2(s)}`;
+      return `${pad2(m)}:${pad2(s)}`;
+    }
+
+    function renderTimer(){
+      timerDisplay.textContent = formatMs(getTimerElapsedMs());
+      if(state.timer.running){
+        timerBtn.textContent = "FINAL";
+        timerBtn.classList.add("running");
+      } else {
+        timerBtn.textContent = "COMIENZO";
+        timerBtn.classList.remove("running");
+      }
+    }
+
+    function startTimer(){
+      state.timer.running = true;
+      state.timer.startEpoch = Date.now();
+      if(!timerInterval){
+        timerInterval = setInterval(() => { renderTimer(); }, 250);
+      }
+    }
+
+    function stopTimer(){
+      const now = Date.now();
+      if(state.timer.running && typeof state.timer.startEpoch === "number"){
+        state.timer.elapsedMs += (now - state.timer.startEpoch);
+      }
+      state.timer.running = false;
+      state.timer.startEpoch = null;
+      if(timerInterval){
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      renderTimer();
+    }
+
+    function toggleTimer(){
+      pushHistory();
+      if(state.timer.running) stopTimer();
+      else startTimer();
+      render();
+    }
+
+    function resetTimer(){
+      if(timerInterval){
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      state.timer.running = false;
+      state.timer.startEpoch = null;
+      state.timer.elapsedMs = 0;
+      renderTimer();
+    }
 
     // ====== Render ======
     function render(){
@@ -770,7 +878,6 @@
       ballsVal.textContent = state.balls;
       strikesVal.textContent = state.strikes;
 
-      // nombres de equipos en tabla
       visitNameCell.textContent = state.teams?.visit ?? "Visita";
       homeNameCell.textContent  = state.teams?.home  ?? "Local";
 
@@ -794,6 +901,7 @@
       document.querySelector('[data-total="visit"]').textContent = visitTotal === 0 ? "" : String(visitTotal);
       document.querySelector('[data-total="home"]').textContent  = homeTotal === 0 ? "" : String(homeTotal);
 
+      renderTimer();
       saveState();
     }
 
@@ -830,7 +938,7 @@
       render();
     });
 
-    // Walk automático: 4ta bola => reset count (B=0, S=0)
+    // Walk automático: 4ta bola => reset count
     ballsPlus.addEventListener("click", () => {
       pushHistory();
       if(state.balls === 3){
@@ -847,10 +955,11 @@
       render();
     });
 
+    // 3er strike => out
     strikesPlus.addEventListener("click", () => {
       pushHistory();
       if(state.strikes === 2){
-        addOut();
+        addOut(); // resetea cuenta por regla
       } else {
         state.strikes += 1;
       }
@@ -884,14 +993,23 @@
     newGame.addEventListener("click", () => {
       pushHistory();
       state = defaultState();
-      clearHistory(); // si querés poder UNDO un "nuevo partido", te lo cambio
+      clearHistory();
+      resetTimer();
       try { localStorage.removeItem(STORAGE_KEY); } catch(e){}
       render();
     });
 
+    timerBtn.addEventListener("click", () => { toggleTimer(); });
+
     // Init
     wireGlobalFeedback();
-    updateUndoUI();
+    undoBtn.disabled = true;
+
+    // si estaba corriendo, reactivar el loop
+    if(state.timer.running && !timerInterval){
+      timerInterval = setInterval(() => { renderTimer(); }, 250);
+    }
+
     render();
   </script>
 </body>
