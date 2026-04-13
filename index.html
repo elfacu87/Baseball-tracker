@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+
+  <!-- iOS: abrir como "app" desde Home Screen -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Baseball">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#000000">
+
+  <title>Baseball Tracker</title>
+
+  <style>
+    :root{
+      --bg:#000;
+      --fg:#fff;
+      --border:#fff;
+
+      --muted:#222;
+      --muted2:#333;
+      --inactive:#2b2b2b;
+
+      /* Layout para NO SCROLL */
+      --frame-w: min(390px, 96vw);
+      --gap: min(12px, 3vw);
+
+      --btn-h: min(44px, 6vh);
+      --val-h: min(78px, 10.5vh);
+      --val-size: clamp(34px, 7vw, 52px);
+      --title-size: 12px;
+
+      --table-font: 11px;
+      --cell-h: 16px;
+
+      --run-pad: 10px;
+
+      /* sonido feedback (0 = off, 1 = on) */
+      --sound: 1;
+    }
+
+    html, body{
+      height: 100%;
+      margin:0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* NO SCROLL */
+    body{
+      overflow:hidden;
+      height: 100dvh;
+      display:flex;
+      justify-content:center;
+      align-items:flex-start;
+      padding: calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));
+      box-sizing:border-box;
+    }
+
+    .frame{
+      width: var(--frame-w);
+      max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+      border: 2px solid var(--border);
+      padding: 12px;
+      box-sizing:border-box;
+      display:flex;
+      flex-direction:column;
+      gap: var(--gap);
+      background: #000;
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--gap);
+      align-items:start;
+    }
+
+    .panel{
+      border: 2px solid var(--border);
+      background: #000; /* TRUE BLACK */
+      color: #fff;
+      text-align:center;
+      user-select:none;
+    }
+
+    .panel .title{
+      font-weight: 900;
+      letter-spacing: .6px;
+      padding: 6px 0 4px;
+      border-bottom: 2px solid var(--border);
+      font-size: var(--title-size);
+    }
+
+    .panel .btnRow{
+      display:grid;
+      grid-template-columns: 1fr;
+      border-bottom: 2px solid var(--border);
+    }
+
+    .panel .btn{
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      height: var(--btn-h);
+      font-size: 30px;
+      font-weight: 900;
+      cursor:pointer;
+      background:#000;  /* negro */
+      color:#fff;       /* blanco */
+      border:0;
+      touch-action: manipulation;
+    }
+    .panel .btn:active{ transform: translateY(1px); }
+
+    .panel .mid{
+      display:grid;
+      grid-template-columns: 1fr;
+    }
+
+    .panel.inning .mid{
+      grid-template-columns: 1.2fr .8fr;
+      min-height: var(--val-h);
+    }
+
+    .value{
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      height: var(--val-h);
+      font-size: var(--val-size);
+      font-weight: 900;
+      line-height:1;
+      color:#fff;
+    }
+
+    .halfBox{
+      border-left: 2px solid var(--border);
+      display:grid;
+      grid-template-rows: 1fr 1fr;
+    }
+
+    .halfBtn{
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      font-weight:900;
+      font-size: 12px;
+      cursor:pointer;
+      border:0;
+      background: var(--inactive);
+      color:#fff;
+      touch-action: manipulation;
+    }
+    .halfBtn + .halfBtn{ border-top: 2px solid var(--border); }
+    .halfBtn.active{ background:#fff; color:#000; }
+    .halfBtn.inactive{ background: var(--inactive); color:#bbb; }
+
+    .panel .btnRow.bottom{
+      border-top: 2px solid var(--border);
+      border-bottom: 0;
+    }
+
+    /* Scoreboard */
+    .scoreWrap{
+      border:2px solid var(--border);
+      background: #000;
+      color: #fff;
+      padding: 10px;
+      display:flex;
+      flex-direction:column;
+      justify-content:space-between;
+      flex: 1;
+      min-height: 0;
+    }
+
+    table{
+      border-collapse: collapse;
+      width:100%;
+      table-layout: fixed;
+      font-size: var(--table-font);
+    }
+
+    th, td{
+      border:1px solid #fff;
+      text-align:center;
+      height: var(--cell-h);
+      padding:0;
+      background:#000;
+      color:#fff;
+    }
+
+    th:first-child, td:first-child{
+      width: 64px;
+      text-align:left;
+      padding-left:6px;
+      font-weight:900;
+      background:#000;
+    }
+
+    thead th{ font-weight:900; }
+
+    .runRow{
+      display:flex;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .runBtn{
+      flex:1;
+      border:2px solid #fff;
+      background:#000;
+      color:#fff;
+      padding: var(--run-pad) 0;
+      font-weight:900;
+      cursor:pointer;
+      touch-action: manipulation;
+    }
+    .runBtn:active{ transform: translateY(1px); }
+
+    .newGameRow{
+      margin-top: 10px;
+      display:flex;
+    }
+
+    .newBtn{
+      width:100%;
+      border:2px solid #fff;
+      background:#fff;
+      color:#000;
+      padding: 10px 0;
+      font-weight: 900;
+      cursor:pointer;
+      touch-action: manipulation;
+    }
+    .newBtn:active{ transform: translateY(1px); }
+
+    .hint{
+      margin-top: 8px;
+      font-size: 11px;
+      color:#ddd;
+      line-height: 1.25;
+      opacity: .9;
+    }
+
+    /* Compactación extra por si algo queda justo */
+    @media (max-height: 780px){
+      :root{
+        --btn-h: min(40px, 5.4vh);
+        --val-h: min(72px, 9.8vh);
+        --val-size: clamp(32px, 6.5vw, 46px);
+        --table-font: 10.5px;
+        --cell-h: 15px;
+        --run-pad: 8px;
+      }
+      .newBtn{ padding: 8px 0; }
+    }
+
+    button{ font-family: inherit; }
+  </style>
+</head>
+
+<body>
+  <div class="frame">
+    <div class="grid">
+      <!-- INNING -->
+      <div class="panel inning">
+        <div class="title">INNING</div>
+        <div class="btnRow">
+          <button class="btn" id="inningPlus">+</button>
+        </div>
+        <div class="mid">
+          <div class="value" id="inningVal">1</div>
+          <div class="halfBox">
+            <button class="halfBtn active" id="halfTop">ALTA</button>
+            <button class="halfBtn inactive" id="halfBot">BAJA</button>
+          </div>
+        </div>
+        <div class="btnRow bottom">
+          <button class="btn" id="inningMinus">−</button>
+        </div>
+      </div>
+
+      <!-- OUTS -->
+      <div class="panel">
+        <div class="title">OUTS</div>
+        <div class="btnRow">
+          <button class="btn" id="outsPlus">+</button>
+        </div>
+        <div class="mid">
+          <div class="value" id="outsVal">0</div>
+        </div>
+        <div class="btnRow bottom">
+          <button class="btn" id="outsMinus">−</button>
+        </div>
+      </div>
+
+      <!-- BOLAS -->
+      <div class="panel">
+        <div class="title">BOLAS</div>
+        <div class="btnRow">
+          <button class="btn" id="ballsPlus">+</button>
+        </div>
+        <div class="mid">
+          <div class="value" id="ballsVal">0</div>
+        </div>
+        <div class="btnRow bottom">
+          <button class="btn" id="ballsMinus">−</button>
+        </div>
+      </div>
+
+      <!-- STRIKES -->
+      <div class="panel">
+        <div class="title">STRIKES</div>
+        <div class="btnRow">
+          <button class="btn" id="strikesPlus">+</button>
+        </div>
+        <div class="mid">
+          <div class="value" id="strikesVal">0</div>
+        </div>
+        <div class="btnRow bottom">
+          <button class="btn" id="strikesMinus">−</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="scoreWrap">
+      <div>
+        <table id="scoreTable">
+          <thead>
+            <tr>
+              <th></th>
+              <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th>
+              <th>6</th><th>7</th><th>8</th><th>9</th><th>T</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Visita</td>
+              <td data-team="visit" data-inning="1"></td>
+              <td data-team="visit" data-inning="2"></td>
+              <td data-team="visit" data-inning="3"></td>
+              <td data-team="visit" data-inning="4"></td>
+              <td data-team="visit" data-inning="5"></td>
+              <td data-team="visit" data-inning="6"></td>
+              <td data-team="visit" data-inning="7"></td>
+              <td data-team="visit" data-inning="8"></td>
+              <td data-team="visit" data-inning="9"></td>
+              <td data-total="visit"></td>
+            </tr>
+            <tr>
+              <td>Local</td>
+              <td data-team="home" data-inning="1"></td>
+              <td data-team="home" data-inning="2"></td>
+              <td data-team="home" data-inning="3"></td>
+              <td data-team="home" data-inning="4"></td>
+              <td data-team="home" data-inning="5"></td>
+              <td data-team="home" data-inning="6"></td>
+              <td data-team="home" data-inning="7"></td>
+              <td data-team="home" data-inning="8"></td>
+              <td data-team="home" data-inning="9"></td>
+              <td data-total="home"></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="runRow">
+          <button class="runBtn" id="runPlus">+ Run</button>
+          <button class="runBtn" id="runMinus">- Run</button>
+        </div>
+
+        <div class="newGameRow">
+          <button class="newBtn" id="newGame">NUEVO PARTIDO</button>
+        </div>
+
+        <div class="hint">
+          ALTA suma a <b>Visita</b>, BAJA a <b>Local</b>.<br/>
+          3er strike agrega 1 out. Cada out resetea bolas/strikes.<br/>
+          Outs: 2→0 avanza medio inning. 0→2 hacia atrás retrocede medio inning.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== DOM ======
+    const inningPlus  = document.getElementById("inningPlus");
+    const inningMinus = document.getElementById("inningMinus");
+    const inningVal   = document.getElementById("inningVal");
+
+    const halfTop = document.getElementById("halfTop");
+    const halfBot = document.getElementById("halfBot");
+
+    const outsPlus = document.getElementById("outsPlus");
+    const outsMinus= document.getElementById("outsMinus");
+    const outsVal  = document.getElementById("outsVal");
+
+    const ballsPlus = document.getElementById("ballsPlus");
+    const ballsMinus= document.getElementById("ballsMinus");
+    const ballsVal  = document.getElementById("ballsVal");
+
+    const strikesPlus = document.getElementById("strikesPlus");
+    const strikesMinus= document.getElementById("strikesMinus");
+    const strikesVal  = document.getElementById("strikesVal");
+
+    const runPlus = document.getElementById("runPlus");
+    const runMinus= document.getElementById("runMinus");
+
+    const newGame = document.getElementById("newGame");
+
+    // ====== Estado ======
+    const STORAGE_KEY = "baseball_tracker_iphone_trueblack_v2";
+
+    const defaultState = () => ({
+      inning: 1,
+      half: "top",
+      outs: 0,
+      balls: 0,
+      strikes: 0,
+      runs: { visit: Array(9).fill(0), home: Array(9).fill(0) }
+    });
+
+    function loadState(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return defaultState();
+        const s = JSON.parse(raw);
+        if(!s || typeof s !== "object") return defaultState();
+        if(!Array.isArray(s.runs?.visit) || !Array.isArray(s.runs?.home)) return defaultState();
+        s.runs.visit = (s.runs.visit.concat(Array(9).fill(0))).slice(0,9);
+        s.runs.home  = (s.runs.home.concat(Array(9).fill(0))).slice(0,9);
+        return { ...defaultState(), ...s, runs: { visit: s.runs.visit, home: s.runs.home } };
+      }catch(e){ return defaultState(); }
+    }
+
+    let state = loadState();
+
+    function saveState(){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+    function resetCount(){ state.balls = 0; state.strikes = 0; }
+    function currentTeam(){ return state.half === "top" ? "visit" : "home"; }
+    function setHalf(half){ state.half = half; resetCount(); }
+
+    function setInning(newInning){
+      const prev = state.inning;
+      state.inning = clamp(newInning, 1, 9);
+      if(state.inning !== prev){
+        resetCount();
+        state.outs = 0;
+      }
+    }
+
+    function advanceHalfInning(){
+      if(state.half === "top"){ setHalf("bot"); return; }
+      if(state.inning < 9){
+        setInning(state.inning + 1);
+        setHalf("top");
+      } else {
+        setHalf("bot");
+      }
+    }
+
+    function backHalfInning(){
+      if(state.half === "bot"){ setHalf("top"); return; }
+      if(state.inning > 1){
+        setInning(state.inning - 1);
+        setHalf("bot");
+      } else {
+        setHalf("top");
+      }
+    }
+
+    function addOut(){
+      if(state.outs === 2){
+        state.outs = 0;
+        advanceHalfInning(); // resetea cuenta
+      } else {
+        state.outs += 1;
+        resetCount();
+      }
+    }
+
+    function isPastInningForTeam(team, inn){
+      if(inn < state.inning) return true;
+      if(inn > state.inning) return false;
+      return (state.half === "bot" && team === "visit");
+    }
+
+    // ====== Feedback (robusto en web) ======
+    // vibrate no es confiable en iOS Safari [1](https://brainhub.eu/library/pwa-on-ios)
+    // hack de "switch" puede funcionar en algunos iOS [2](https://www.mobiloud.com/blog/progressive-web-apps-ios)
+
+    let hapticSwitch = null;
+    function ensureHapticSwitch(){
+      if(hapticSwitch) return;
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.setAttribute("role", "switch");
+      input.style.position = "fixed";
+      input.style.left = "-9999px";
+      input.style.top = "0";
+      input.style.opacity = "0.01";
+      input.style.width = "1px";
+      input.style.height = "1px";
+      document.body.appendChild(input);
+      hapticSwitch = input;
+    }
+
+    function hapticTap(){
+      // 1) vibrate si existe (Android/otros) [1](https://brainhub.eu/library/pwa-on-ios)
+      try{
+        if (navigator.vibrate) { navigator.vibrate(10); return; }
+      }catch(e){}
+
+      // 2) best-effort iOS: toggle switch [2](https://www.mobiloud.com/blog/progressive-web-apps-ios)
+      try{
+        ensureHapticSwitch();
+        hapticSwitch.click();
+      }catch(e){}
+    }
+
+    function pressFx(el){
+      try{
+        el.animate(
+          [{ transform: "scale(1)" }, { transform: "scale(0.97)" }, { transform: "scale(1)" }],
+          { duration: 90, easing: "ease-out" }
+        );
+      }catch(e){}
+    }
+
+    // Sonidito click MUY leve (opcional)
+    let audioCtx = null;
+    function clickSound(){
+      const soundOn = getComputedStyle(document.documentElement).getPropertyValue("--sound").trim();
+      if(soundOn !== "1") return;
+
+      try{
+        if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const t = audioCtx.currentTime;
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = "square";
+        osc.frequency.setValueAtTime(900, t);
+
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.02, t + 0.005);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start(t);
+        osc.stop(t + 0.035);
+      }catch(e){}
+    }
+
+    function wireGlobalFeedback(){
+      document.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          hapticTap();
+          pressFx(btn);
+          clickSound();
+        }, { passive: true });
+      });
+    }
+
+    // ====== Render ======
+    function render(){
+      inningVal.textContent = state.inning;
+      outsVal.textContent = state.outs;
+      ballsVal.textContent = state.balls;
+      strikesVal.textContent = state.strikes;
+
+      if(state.half === "top"){
+        halfTop.classList.add("active"); halfTop.classList.remove("inactive");
+        halfBot.classList.add("inactive"); halfBot.classList.remove("active");
+      }else{
+        halfBot.classList.add("active"); halfBot.classList.remove("inactive");
+        halfTop.classList.add("inactive"); halfTop.classList.remove("active");
+      }
+
+      document.querySelectorAll("[data-team][data-inning]").forEach(td => {
+        const team = td.dataset.team;
+        const inn = Number(td.dataset.inning);
+        const val = state.runs[team][inn-1] ?? 0;
+        td.textContent = isPastInningForTeam(team, inn) ? String(val) : (val === 0 ? "" : String(val));
+      });
+
+      const visitTotal = state.runs.visit.reduce((a,b)=>a+b,0);
+      const homeTotal  = state.runs.home.reduce((a,b)=>a+b,0);
+      document.querySelector('[data-total="visit"]').textContent = visitTotal === 0 ? "" : String(visitTotal);
+      document.querySelector('[data-total="home"]').textContent  = homeTotal === 0 ? "" : String(homeTotal);
+
+      saveState();
+    }
+
+    // ====== Eventos ======
+    inningPlus.addEventListener("click", () => {
+      const before = state.inning;
+      setInning(state.inning + 1);
+      if(state.inning !== before) setHalf("top");
+      render();
+    });
+
+    inningMinus.addEventListener("click", () => {
+      const before = state.inning;
+      setInning(state.inning - 1);
+      if(state.inning !== before) setHalf("top");
+      render();
+    });
+
+    halfTop.addEventListener("click", () => { setHalf("top"); render(); });
+    halfBot.addEventListener("click", () => { setHalf("bot"); render(); });
+
+    outsPlus.addEventListener("click", () => { addOut(); render(); });
+
+    outsMinus.addEventListener("click", () => {
+      if(state.outs === 0){
+        state.outs = 2;
+        backHalfInning();
+      } else {
+        state.outs -= 1;
+      }
+      render();
+    });
+
+    ballsPlus.addEventListener("click", () => { state.balls = (state.balls >= 3) ? 0 : state.balls + 1; render(); });
+    ballsMinus.addEventListener("click", () => { state.balls = (state.balls <= 0) ? 0 : state.balls - 1; render(); });
+
+    strikesPlus.addEventListener("click", () => {
+      if(state.strikes === 2){ addOut(); }
+      else { state.strikes += 1; }
+      render();
+    });
+
+    strikesMinus.addEventListener("click", () => { state.strikes = (state.strikes <= 0) ? 0 : state.strikes - 1; render(); });
+
+    runPlus.addEventListener("click", () => {
+      const team = currentTeam();
+      const idx = state.inning - 1;
+      state.runs[team][idx] = (state.runs[team][idx] ?? 0) + 1;
+      render();
+    });
+
+    runMinus.addEventListener("click", () => {
+      const team = currentTeam();
+      const idx = state.inning - 1;
+      state.runs[team][idx] = Math.max(0, (state.runs[team][idx] ?? 0) - 1);
+      render();
+    });
+
+    newGame.addEventListener("click", () => {
+      state = defaultState();
+      try { localStorage.removeItem(STORAGE_KEY); } catch(e){}
+      render();
+    });
+
+    wireGlobalFeedback();
+    render();
+  </script>
+</body>
+</html>
