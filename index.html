@@ -18,8 +18,6 @@
       --fg:#fff;
       --border:#fff;
 
-      --muted:#222;
-      --muted2:#333;
       --inactive:#2b2b2b;
 
       /* Layout para NO SCROLL */
@@ -35,9 +33,6 @@
       --cell-h: 16px;
 
       --run-pad: 10px;
-
-      /* sonido feedback (0 = off, 1 = on) */
-      --sound: 1;
     }
 
     html, body{
@@ -109,8 +104,8 @@
       font-size: 30px;
       font-weight: 900;
       cursor:pointer;
-      background:#000;  /* negro */
-      color:#fff;       /* blanco */
+      background:#000;
+      color:#fff;
       border:0;
       touch-action: manipulation;
     }
@@ -237,14 +232,6 @@
       touch-action: manipulation;
     }
     .newBtn:active{ transform: translateY(1px); }
-
-    .hint{
-      margin-top: 8px;
-      font-size: 11px;
-      color:#ddd;
-      line-height: 1.25;
-      opacity: .9;
-    }
 
     /* Compactación extra por si algo queda justo */
     @media (max-height: 780px){
@@ -375,12 +362,6 @@
         <div class="newGameRow">
           <button class="newBtn" id="newGame">NUEVO PARTIDO</button>
         </div>
-
-        <div class="hint">
-          ALTA suma a <b>Visita</b>, BAJA a <b>Local</b>.<br/>
-          3er strike agrega 1 out. Cada out resetea bolas/strikes.<br/>
-          Outs: 2→0 avanza medio inning. 0→2 hacia atrás retrocede medio inning.
-        </div>
       </div>
     </div>
   </div>
@@ -412,7 +393,7 @@
     const newGame = document.getElementById("newGame");
 
     // ====== Estado ======
-    const STORAGE_KEY = "baseball_tracker_iphone_trueblack_v2";
+    const STORAGE_KEY = "baseball_tracker_iphone_trueblack_final";
 
     const defaultState = () => ({
       inning: 1,
@@ -437,10 +418,7 @@
     }
 
     let state = loadState();
-
-    function saveState(){
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    }
+    function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 
     const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
@@ -480,7 +458,7 @@
     function addOut(){
       if(state.outs === 2){
         state.outs = 0;
-        advanceHalfInning(); // resetea cuenta
+        advanceHalfInning();
       } else {
         state.outs += 1;
         resetCount();
@@ -493,8 +471,8 @@
       return (state.half === "bot" && team === "visit");
     }
 
-    // ====== Feedback (robusto en web) ======
-    // vibrate no es confiable en iOS Safari [1](https://brainhub.eu/library/pwa-on-ios)
+    // ====== Feedback "táctil" (mejor esfuerzo posible en web iOS) ======
+    // vibrate no es confiable/standard en iOS Safari [1](https://brainhub.eu/library/pwa-on-ios)
     // hack de "switch" puede funcionar en algunos iOS [2](https://www.mobiloud.com/blog/progressive-web-apps-ios)
 
     let hapticSwitch = null;
@@ -514,7 +492,7 @@
     }
 
     function hapticTap(){
-      // 1) vibrate si existe (Android/otros) [1](https://brainhub.eu/library/pwa-on-ios)
+      // 1) vibrate si existiera [1](https://brainhub.eu/library/pwa-on-ios)
       try{
         if (navigator.vibrate) { navigator.vibrate(10); return; }
       }catch(e){}
@@ -522,6 +500,7 @@
       // 2) best-effort iOS: toggle switch [2](https://www.mobiloud.com/blog/progressive-web-apps-ios)
       try{
         ensureHapticSwitch();
+        // click() suele contar como gesto si lo llamás desde un handler de input
         hapticSwitch.click();
       }catch(e){}
     }
@@ -535,41 +514,17 @@
       }catch(e){}
     }
 
-    // Sonidito click MUY leve (opcional)
-    let audioCtx = null;
-    function clickSound(){
-      const soundOn = getComputedStyle(document.documentElement).getPropertyValue("--sound").trim();
-      if(soundOn !== "1") return;
-
-      try{
-        if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const t = audioCtx.currentTime;
-
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-
-        osc.type = "square";
-        osc.frequency.setValueAtTime(900, t);
-
-        gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.exponentialRampToValueAtTime(0.02, t + 0.005);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
-
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-
-        osc.start(t);
-        osc.stop(t + 0.035);
-      }catch(e){}
-    }
-
     function wireGlobalFeedback(){
+      const handler = (ev) => {
+        const btn = ev.currentTarget;
+        hapticTap();
+        pressFx(btn);
+      };
+
+      // Disparar en "pointerdown/touchstart" aumenta chances de que iOS lo tome como gesto inmediato
       document.querySelectorAll("button").forEach(btn => {
-        btn.addEventListener("click", () => {
-          hapticTap();
-          pressFx(btn);
-          clickSound();
-        }, { passive: true });
+        btn.addEventListener("pointerdown", handler, { passive: true });
+        btn.addEventListener("touchstart", handler, { passive: true });
       });
     }
 
@@ -664,6 +619,7 @@
       render();
     });
 
+    // Init
     wireGlobalFeedback();
     render();
   </script>
