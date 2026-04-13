@@ -17,7 +17,6 @@
       --bg:#000;
       --fg:#fff;
       --border:#fff;
-
       --inactive:#2b2b2b;
 
       /* Layout para NO SCROLL */
@@ -32,7 +31,7 @@
       --table-font: 11px;
       --cell-h: 16px;
 
-      --run-pad: 10px;
+      --pad: 10px;
     }
 
     html, body{
@@ -164,13 +163,32 @@
       border:2px solid var(--border);
       background: #000;
       color: #fff;
-      padding: 10px;
+      padding: var(--pad);
       display:flex;
       flex-direction:column;
       justify-content:space-between;
       flex: 1;
       min-height: 0;
     }
+
+    .scoreTopBar{
+      display:flex;
+      justify-content:flex-end;
+      margin-bottom: 8px;
+    }
+
+    .editBtn{
+      border:2px solid #fff;
+      background:#000;
+      color:#fff;
+      font-weight:900;
+      padding: 6px 10px;
+      cursor:pointer;
+      border-radius: 8px;
+      touch-action: manipulation;
+      line-height: 1;
+    }
+    .editBtn:active{ transform: translateY(1px); }
 
     table{
       border-collapse: collapse;
@@ -194,6 +212,9 @@
       padding-left:6px;
       font-weight:900;
       background:#000;
+      overflow:hidden;
+      white-space:nowrap;
+      text-overflow:ellipsis;
     }
 
     thead th{ font-weight:900; }
@@ -209,20 +230,33 @@
       border:2px solid #fff;
       background:#000;
       color:#fff;
-      padding: var(--run-pad) 0;
+      padding: 10px 0;
       font-weight:900;
       cursor:pointer;
       touch-action: manipulation;
     }
     .runBtn:active{ transform: translateY(1px); }
 
-    .newGameRow{
+    .controlRow{
       margin-top: 10px;
       display:flex;
+      gap: 12px;
     }
 
+    .undoBtn{
+      flex: 1;
+      border:2px solid #fff;
+      background:#000;
+      color:#fff;
+      padding: 10px 0;
+      font-weight: 900;
+      cursor:pointer;
+      touch-action: manipulation;
+    }
+    .undoBtn:active{ transform: translateY(1px); }
+
     .newBtn{
-      width:100%;
+      flex: 1;
       border:2px solid #fff;
       background:#fff;
       color:#000;
@@ -233,7 +267,92 @@
     }
     .newBtn:active{ transform: translateY(1px); }
 
-    /* Compactación extra por si algo queda justo */
+    .undoBtn[disabled]{ opacity: .35; }
+
+    /* Modal editar equipos */
+    .modalOverlay{
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.65);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding: calc(12px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom));
+      box-sizing:border-box;
+      z-index: 9999;
+    }
+    .modalOverlay.show{ display:flex; }
+
+    .modal{
+      width: min(420px, 100%);
+      border: 2px solid #fff;
+      background:#000;
+      color:#fff;
+      padding: 14px;
+      border-radius: 12px;
+      box-sizing:border-box;
+    }
+
+    .modalTitle{
+      font-weight: 900;
+      margin: 0 0 10px 0;
+      font-size: 14px;
+      letter-spacing: .4px;
+    }
+
+    .field{
+      display:flex;
+      flex-direction:column;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .label{
+      font-size: 12px;
+      font-weight: 800;
+      opacity: .9;
+    }
+    .input{
+      width: 100%;
+      border: 2px solid #fff;
+      background:#000;
+      color:#fff;
+      font-size: 16px;
+      padding: 10px 10px;
+      border-radius: 10px;
+      box-sizing:border-box;
+      outline: none;
+    }
+
+    .modalBtns{
+      display:flex;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .btnGhost{
+      flex:1;
+      border:2px solid #fff;
+      background:#000;
+      color:#fff;
+      padding: 10px 0;
+      font-weight:900;
+      border-radius: 10px;
+      cursor:pointer;
+      touch-action: manipulation;
+    }
+    .btnPrimary{
+      flex:1;
+      border:2px solid #fff;
+      background:#fff;
+      color:#000;
+      padding: 10px 0;
+      font-weight:900;
+      border-radius: 10px;
+      cursor:pointer;
+      touch-action: manipulation;
+    }
+    .btnGhost:active, .btnPrimary:active{ transform: translateY(1px); }
+
+    /* Compactación extra */
     @media (max-height: 780px){
       :root{
         --btn-h: min(40px, 5.4vh);
@@ -241,9 +360,10 @@
         --val-size: clamp(32px, 6.5vw, 46px);
         --table-font: 10.5px;
         --cell-h: 15px;
-        --run-pad: 8px;
+        --pad: 8px;
       }
-      .newBtn{ padding: 8px 0; }
+      .runBtn, .undoBtn, .newBtn{ padding: 8px 0; }
+      .editBtn{ padding: 5px 9px; }
     }
 
     button{ font-family: inherit; }
@@ -316,6 +436,10 @@
 
     <div class="scoreWrap">
       <div>
+        <div class="scoreTopBar">
+          <button class="editBtn" id="editTeamsBtn">EDITAR EQUIPOS</button>
+        </div>
+
         <table id="scoreTable">
           <thead>
             <tr>
@@ -326,7 +450,7 @@
           </thead>
           <tbody>
             <tr>
-              <td>Visita</td>
+              <td id="visitNameCell">Visita</td>
               <td data-team="visit" data-inning="1"></td>
               <td data-team="visit" data-inning="2"></td>
               <td data-team="visit" data-inning="3"></td>
@@ -339,7 +463,7 @@
               <td data-total="visit"></td>
             </tr>
             <tr>
-              <td>Local</td>
+              <td id="homeNameCell">Local</td>
               <td data-team="home" data-inning="1"></td>
               <td data-team="home" data-inning="2"></td>
               <td data-team="home" data-inning="3"></td>
@@ -359,9 +483,32 @@
           <button class="runBtn" id="runMinus">- Run</button>
         </div>
 
-        <div class="newGameRow">
+        <div class="controlRow">
+          <button class="undoBtn" id="undoBtn" disabled>UNDO</button>
           <button class="newBtn" id="newGame">NUEVO PARTIDO</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Editar equipos -->
+  <div class="modalOverlay" id="teamsModalOverlay" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="teamsModalTitle">
+      <h3 class="modalTitle" id="teamsModalTitle">Editar equipos</h3>
+
+      <div class="field">
+        <div class="label">Visitante</div>
+        <input class="input" id="visitInput" type="text" maxlength="16" autocomplete="off" />
+      </div>
+
+      <div class="field">
+        <div class="label">Local</div>
+        <input class="input" id="homeInput" type="text" maxlength="16" autocomplete="off" />
+      </div>
+
+      <div class="modalBtns">
+        <button class="btnGhost" id="cancelTeams">CANCELAR</button>
+        <button class="btnPrimary" id="saveTeams">GUARDAR</button>
       </div>
     </div>
   </div>
@@ -391,9 +538,21 @@
     const runMinus= document.getElementById("runMinus");
 
     const newGame = document.getElementById("newGame");
+    const undoBtn = document.getElementById("undoBtn");
+
+    // Teams UI
+    const visitNameCell = document.getElementById("visitNameCell");
+    const homeNameCell  = document.getElementById("homeNameCell");
+
+    const editTeamsBtn = document.getElementById("editTeamsBtn");
+    const teamsModalOverlay = document.getElementById("teamsModalOverlay");
+    const visitInput = document.getElementById("visitInput");
+    const homeInput  = document.getElementById("homeInput");
+    const cancelTeams = document.getElementById("cancelTeams");
+    const saveTeams   = document.getElementById("saveTeams");
 
     // ====== Estado ======
-    const STORAGE_KEY = "baseball_tracker_iphone_trueblack_final";
+    const STORAGE_KEY = "baseball_tracker_final_teams_v1";
 
     const defaultState = () => ({
       inning: 1,
@@ -401,6 +560,7 @@
       outs: 0,
       balls: 0,
       strikes: 0,
+      teams: { visit: "Visita", home: "Local" },
       runs: { visit: Array(9).fill(0), home: Array(9).fill(0) }
     });
 
@@ -411,9 +571,19 @@
         const s = JSON.parse(raw);
         if(!s || typeof s !== "object") return defaultState();
         if(!Array.isArray(s.runs?.visit) || !Array.isArray(s.runs?.home)) return defaultState();
+
         s.runs.visit = (s.runs.visit.concat(Array(9).fill(0))).slice(0,9);
         s.runs.home  = (s.runs.home.concat(Array(9).fill(0))).slice(0,9);
-        return { ...defaultState(), ...s, runs: { visit: s.runs.visit, home: s.runs.home } };
+
+        // compat: si venías de una versión sin teams
+        if(!s.teams || typeof s.teams !== "object"){
+          s.teams = { visit: "Visita", home: "Local" };
+        } else {
+          s.teams.visit = (s.teams.visit ?? "Visita");
+          s.teams.home  = (s.teams.home ?? "Local");
+        }
+
+        return { ...defaultState(), ...s, teams: s.teams, runs: { visit: s.runs.visit, home: s.runs.home } };
       }catch(e){ return defaultState(); }
     }
 
@@ -471,10 +641,37 @@
       return (state.half === "bot" && team === "visit");
     }
 
-    // ====== Feedback "táctil" (mejor esfuerzo posible en web iOS) ======
-    // vibrate no es confiable/standard en iOS Safari [1](https://brainhub.eu/library/pwa-on-ios)
-    // hack de "switch" puede funcionar en algunos iOS [2](https://www.mobiloud.com/blog/progressive-web-apps-ios)
+    // ====== UNDO (historial) ======
+    const historyStack = [];
+    const MAX_HISTORY = 60;
 
+    function snapshotState(){
+      return JSON.parse(JSON.stringify(state));
+    }
+
+    function pushHistory(){
+      historyStack.push(snapshotState());
+      if(historyStack.length > MAX_HISTORY) historyStack.shift();
+      updateUndoUI();
+    }
+
+    function undo(){
+      if(historyStack.length === 0) return;
+      state = historyStack.pop();
+      updateUndoUI();
+      render();
+    }
+
+    function clearHistory(){
+      historyStack.length = 0;
+      updateUndoUI();
+    }
+
+    function updateUndoUI(){
+      undoBtn.disabled = historyStack.length === 0;
+    }
+
+    // ====== Feedback (best-effort) ======
     let hapticSwitch = null;
     function ensureHapticSwitch(){
       if(hapticSwitch) return;
@@ -492,17 +689,8 @@
     }
 
     function hapticTap(){
-      // 1) vibrate si existiera [1](https://brainhub.eu/library/pwa-on-ios)
-      try{
-        if (navigator.vibrate) { navigator.vibrate(10); return; }
-      }catch(e){}
-
-      // 2) best-effort iOS: toggle switch [2](https://www.mobiloud.com/blog/progressive-web-apps-ios)
-      try{
-        ensureHapticSwitch();
-        // click() suele contar como gesto si lo llamás desde un handler de input
-        hapticSwitch.click();
-      }catch(e){}
+      try{ if (navigator.vibrate) { navigator.vibrate(10); return; } }catch(e){}
+      try{ ensureHapticSwitch(); hapticSwitch.click(); }catch(e){}
     }
 
     function pressFx(el){
@@ -517,16 +705,63 @@
     function wireGlobalFeedback(){
       const handler = (ev) => {
         const btn = ev.currentTarget;
+        // si modal abierto, no dispares haptic en botones del fondo
         hapticTap();
         pressFx(btn);
       };
-
-      // Disparar en "pointerdown/touchstart" aumenta chances de que iOS lo tome como gesto inmediato
       document.querySelectorAll("button").forEach(btn => {
         btn.addEventListener("pointerdown", handler, { passive: true });
         btn.addEventListener("touchstart", handler, { passive: true });
       });
     }
+
+    // ====== Modal equipos ======
+    function openTeamsModal(){
+      visitInput.value = state.teams.visit ?? "Visita";
+      homeInput.value  = state.teams.home  ?? "Local";
+      teamsModalOverlay.classList.add("show");
+      teamsModalOverlay.setAttribute("aria-hidden", "false");
+
+      // Foco al primer campo (en iPhone abre teclado)
+      setTimeout(() => visitInput.focus(), 50);
+    }
+
+    function closeTeamsModal(){
+      teamsModalOverlay.classList.remove("show");
+      teamsModalOverlay.setAttribute("aria-hidden", "true");
+      // Cerrar teclado
+      visitInput.blur();
+      homeInput.blur();
+    }
+
+    function saveTeamsFromModal(){
+      const v = (visitInput.value || "").trim() || "Visita";
+      const h = (homeInput.value  || "").trim() || "Local";
+
+      pushHistory(); // para UNDO
+      state.teams.visit = v;
+      state.teams.home  = h;
+
+      closeTeamsModal();
+      render();
+    }
+
+    // cerrar tocando afuera
+    teamsModalOverlay.addEventListener("click", (e) => {
+      if(e.target === teamsModalOverlay) closeTeamsModal();
+    });
+
+    editTeamsBtn.addEventListener("click", () => openTeamsModal());
+    cancelTeams.addEventListener("click", () => closeTeamsModal());
+    saveTeams.addEventListener("click", () => saveTeamsFromModal());
+
+    // Enter en teclado -> guardar (en iOS puede mandar "Done")
+    homeInput.addEventListener("keydown", (e) => {
+      if(e.key === "Enter") saveTeamsFromModal();
+    });
+    visitInput.addEventListener("keydown", (e) => {
+      if(e.key === "Enter") homeInput.focus();
+    });
 
     // ====== Render ======
     function render(){
@@ -534,6 +769,10 @@
       outsVal.textContent = state.outs;
       ballsVal.textContent = state.balls;
       strikesVal.textContent = state.strikes;
+
+      // nombres de equipos en tabla
+      visitNameCell.textContent = state.teams?.visit ?? "Visita";
+      homeNameCell.textContent  = state.teams?.home  ?? "Local";
 
       if(state.half === "top"){
         halfTop.classList.add("active"); halfTop.classList.remove("inactive");
@@ -560,6 +799,7 @@
 
     // ====== Eventos ======
     inningPlus.addEventListener("click", () => {
+      pushHistory();
       const before = state.inning;
       setInning(state.inning + 1);
       if(state.inning !== before) setHalf("top");
@@ -567,18 +807,20 @@
     });
 
     inningMinus.addEventListener("click", () => {
+      pushHistory();
       const before = state.inning;
       setInning(state.inning - 1);
       if(state.inning !== before) setHalf("top");
       render();
     });
 
-    halfTop.addEventListener("click", () => { setHalf("top"); render(); });
-    halfBot.addEventListener("click", () => { setHalf("bot"); render(); });
+    halfTop.addEventListener("click", () => { pushHistory(); setHalf("top"); render(); });
+    halfBot.addEventListener("click", () => { pushHistory(); setHalf("bot"); render(); });
 
-    outsPlus.addEventListener("click", () => { addOut(); render(); });
+    outsPlus.addEventListener("click", () => { pushHistory(); addOut(); render(); });
 
     outsMinus.addEventListener("click", () => {
+      pushHistory();
       if(state.outs === 0){
         state.outs = 2;
         backHalfInning();
@@ -588,18 +830,41 @@
       render();
     });
 
-    ballsPlus.addEventListener("click", () => { state.balls = (state.balls >= 3) ? 0 : state.balls + 1; render(); });
-    ballsMinus.addEventListener("click", () => { state.balls = (state.balls <= 0) ? 0 : state.balls - 1; render(); });
-
-    strikesPlus.addEventListener("click", () => {
-      if(state.strikes === 2){ addOut(); }
-      else { state.strikes += 1; }
+    // Walk automático: 4ta bola => reset count (B=0, S=0)
+    ballsPlus.addEventListener("click", () => {
+      pushHistory();
+      if(state.balls === 3){
+        resetCount();
+      } else {
+        state.balls += 1;
+      }
       render();
     });
 
-    strikesMinus.addEventListener("click", () => { state.strikes = (state.strikes <= 0) ? 0 : state.strikes - 1; render(); });
+    ballsMinus.addEventListener("click", () => {
+      pushHistory();
+      state.balls = (state.balls <= 0) ? 0 : state.balls - 1;
+      render();
+    });
+
+    strikesPlus.addEventListener("click", () => {
+      pushHistory();
+      if(state.strikes === 2){
+        addOut();
+      } else {
+        state.strikes += 1;
+      }
+      render();
+    });
+
+    strikesMinus.addEventListener("click", () => {
+      pushHistory();
+      state.strikes = (state.strikes <= 0) ? 0 : state.strikes - 1;
+      render();
+    });
 
     runPlus.addEventListener("click", () => {
+      pushHistory();
       const team = currentTeam();
       const idx = state.inning - 1;
       state.runs[team][idx] = (state.runs[team][idx] ?? 0) + 1;
@@ -607,20 +872,26 @@
     });
 
     runMinus.addEventListener("click", () => {
+      pushHistory();
       const team = currentTeam();
       const idx = state.inning - 1;
       state.runs[team][idx] = Math.max(0, (state.runs[team][idx] ?? 0) - 1);
       render();
     });
 
+    undoBtn.addEventListener("click", () => { undo(); });
+
     newGame.addEventListener("click", () => {
+      pushHistory();
       state = defaultState();
+      clearHistory(); // si querés poder UNDO un "nuevo partido", te lo cambio
       try { localStorage.removeItem(STORAGE_KEY); } catch(e){}
       render();
     });
 
     // Init
     wireGlobalFeedback();
+    updateUndoUI();
     render();
   </script>
 </body>
