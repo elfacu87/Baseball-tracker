@@ -276,6 +276,24 @@ function moveUp(s, i) {
   return null;
 }
 
+// Mover a mano a cualquier base libre (adelante o atrás); 3 = home (anota).
+// No cuenta como robo: para eso está stealBase.
+export const HOME = 3;
+export function canMoveTo(s, from, to) {
+  return !s.final && !!s.bases[from] && from !== to && (to === HOME || !s.bases[to]);
+}
+export function moveRunner(s, from, to) {
+  if (!canMoveTo(s, from, to)) return null;
+  const r = s.bases[from];
+  s.bases[from] = null;
+  if (to === HOME) {
+    score(s, [r]);
+    return "run";
+  }
+  s.bases[to] = r;
+  return null;
+}
+
 // Avanza sin robo: wild pitch, passed ball, error en tiro, etc.
 export function advanceRunner(s, i) {
   if (s.final || !canAdvance(s, i)) return null;

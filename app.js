@@ -317,8 +317,62 @@ document.querySelectorAll(".countRow").forEach((row) => {
 const BASE_NAMES = ["1ª", "2ª", "3ª"];
 let activeBase = null;
 
+// Arrastrar un corredor con el dedo hasta otra base (o home para anotar).
+// Si el dedo casi no se movió, cuenta como toque normal.
+let drag = null;
+let suppressClick = false;
+
+function dropTargetAt(x, y) {
+  const el = document.elementFromPoint(x, y)?.closest("[data-drop]");
+  return el && $("diamond").contains(el) ? el : null;
+}
+function clearDropHighlight() {
+  document.querySelectorAll(".dropTarget").forEach((e) => e.classList.remove("dropTarget"));
+}
+
 document.querySelectorAll(".base").forEach((b) => {
+  b.addEventListener("pointerdown", (e) => {
+    const i = Number(b.dataset.base);
+    if (state.final || !state.bases[i]) return;
+    drag = { from: i, x: e.clientX, y: e.clientY, ghost: null, el: b };
+    b.setPointerCapture?.(e.pointerId);
+  });
+  b.addEventListener("pointermove", (e) => {
+    if (!drag || drag.el !== b) return;
+    if (!drag.ghost) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 12) return;
+      const name = state.bases[drag.from].p ? playerName(state.bases[drag.from].p) : "";
+      drag.ghost = h("div", { className: "ghostRunner", textContent: name.slice(0, 3) });
+      document.body.append(drag.ghost);
+      b.classList.add("dragFrom");
+    }
+    drag.ghost.style.left = e.clientX + "px";
+    drag.ghost.style.top = e.clientY + "px";
+    clearDropHighlight();
+    const t = dropTargetAt(e.clientX, e.clientY);
+    if (t && G.canMoveTo(state, drag.from, Number(t.dataset.drop))) t.classList.add("dropTarget");
+  });
+  const endDrag = (e, cancel) => {
+    if (!drag || drag.el !== b) return;
+    const d = drag;
+    drag = null;
+    clearDropHighlight();
+    b.classList.remove("dragFrom");
+    if (!d.ghost) return; // fue un toque: lo maneja el click
+    d.ghost.remove();
+    // El navegador manda un "click" justo después de soltar: ese se ignora.
+    suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 80);
+    if (cancel) return;
+    const t = dropTargetAt(e.clientX, e.clientY);
+    const to = t ? Number(t.dataset.drop) : null;
+    if (to != null && G.canMoveTo(state, d.from, to)) commit((s) => G.moveRunner(s, d.from, to));
+  };
+  b.addEventListener("pointerup", (e) => endDrag(e, false));
+  b.addEventListener("pointercancel", (e) => endDrag(e, true));
+
   b.addEventListener("click", () => {
+    if (suppressClick) { suppressClick = false; return; }
     if (state.final) return;
     const i = Number(b.dataset.base);
     const runner = state.bases[i];
@@ -330,6 +384,11 @@ document.querySelectorAll(".base").forEach((b) => {
     $("advBtn").textContent = `Avanza a ${next}`;
     $("stealBtn").textContent = `Roba ${next}`;
     $("advBtn").disabled = $("stealBtn").disabled = !G.canAdvance(state, i);
+    $("moveSeg").replaceChildren(...["1ª", "2ª", "3ª", "Home"].map((label, to) => {
+      const btn = h("button", { textContent: label, disabled: !G.canMoveTo(state, i, to) });
+      btn.onclick = () => { closeSheet(); commit((s) => G.moveRunner(s, i, to)); };
+      return btn;
+    }));
     showSheet("baseSheet");
   });
 });

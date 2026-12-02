@@ -110,6 +110,21 @@ test("terminar por tiempo: queda final sin X y se puede retomar", () => {
   assert.equal(s.endedEarly, false);
 });
 
+test("mover corredores a mano: adelante, atrás y a home", () => {
+  const s = G.newGame();
+  G.placeRunner(s, 0);
+  G.moveRunner(s, 0, 2); // de 1ª a 3ª
+  assert.deepEqual(occ(s), [false, false, true]);
+  G.moveRunner(s, 2, 1); // vuelve a 2ª
+  assert.deepEqual(occ(s), [false, true, false]);
+  G.placeRunner(s, 0);
+  assert.equal(G.moveRunner(s, 0, 1), null, "2ª ocupada: no se mueve");
+  assert.deepEqual(occ(s), [true, true, false]);
+  G.moveRunner(s, 1, G.HOME);
+  assert.equal(G.total(s, "visit"), 1);
+  assert.deepEqual(occ(s), [true, false, false]);
+});
+
 test("final bloquea jugadas; resume las habilita", () => {
   const s = G.newGame();
   s.final = true;
