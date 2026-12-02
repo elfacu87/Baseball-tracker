@@ -435,6 +435,76 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 }
 .segmented button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 
+/* ===== Al bate ===== */
+.topRight { display: flex; gap: 8px; }
+.atBat {
+  grid-column: 1 / -1;
+  display: flex; align-items: center; gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.atBat[hidden] { display: none; }
+.atBatLabel { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.atBatName { flex: 1; font-weight: 900; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atBatName.empty { color: var(--accent); }
+.atBatPitches { font-weight: 800; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ===== Elegir bateador ===== */
+.pill.wide { width: 100%; }
+.pill.ghost { background: transparent; color: var(--muted); margin-top: 10px; }
+#suggestBtn { font-size: 19px; margin-bottom: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips:empty { display: none; }
+.chip {
+  min-height: 44px; padding: 0 14px;
+  border-radius: 999px;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  font-weight: 800; font-size: 16px;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.chip .num { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.chip.on { border-color: var(--accent); color: var(--accent); }
+.chipsLabel { margin: 14px 0 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.addRow { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 14px; }
+.addRow input, textarea {
+  font: inherit; font-size: 17px; font-weight: 700;
+  color: var(--fg); background: var(--card-2);
+  border: 1px solid var(--line); border-radius: 12px;
+  padding: 12px; min-width: 0;
+  -webkit-user-select: text; user-select: text;
+}
+textarea { width: 100%; font-size: 15px; font-weight: 600; resize: none; }
+
+/* ===== Estadísticas ===== */
+.sheet.tall { height: calc(100dvh - 40px - env(safe-area-inset-top)); }
+.statsSub { color: var(--muted); font-size: 14px; margin: 10px 0 8px; }
+.statsWrap { overflow-x: auto; margin: 0 -16px; padding: 0 16px; }
+.statsTable { border-collapse: separate; border-spacing: 0; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.statsTable th, .statsTable td { padding: 9px 8px; text-align: right; border-bottom: 1px solid var(--line); }
+.statsTable th { font-size: 12px; color: var(--muted); font-weight: 800; }
+.statsTable th:first-child, .statsTable td:first-child {
+  position: sticky; left: 0; z-index: 1;
+  text-align: left; background: var(--card);
+  max-width: 120px; overflow: hidden; text-overflow: ellipsis;
+}
+.statsTable td:first-child { font-weight: 800; }
+.statsTable td.hl { font-weight: 900; }
+.statsTable tr.total td { font-weight: 900; border-bottom: 0; }
+.statsTable button { font-weight: 800; color: var(--fg); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.legend { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; margin: 14px 0 0; }
+.legend[hidden] { display: none; }
+.legend dt { font-weight: 900; }
+.legend dd { margin: 0; color: var(--muted); }
+.gamesList { list-style: none; padding: 0; margin: 0; }
+.gamesList li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.gamesList li span { flex: 1; }
+.gamesList .del { min-height: 36px; padding: 0 10px; color: var(--out); font-weight: 800; border-radius: 8px; }
+
 /* ===== Pantallas bajas (iPhone SE, etc.) ===== */
 @media (max-height: 700px) {
   :root { --gap: 8px; }
@@ -452,6 +522,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
   .diamond { --d: min(150px, 40vw, 20dvh); }
   .countBox { gap: 6px; }
   .inningBadge { height: 34px; font-size: 18px; }
+  .atBat { min-height: 34px; }
+  .diamond { --d: min(140px, 40vw, 18dvh); }
 }
 
 @media (max-height: 600px) {
@@ -468,6 +540,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
   .act { min-height: 38px; font-size: 16px; }
   .act.small { font-size: 14px; }
   .undo { min-height: 34px; font-size: 14px; }
+  .atBat { min-height: 30px; }
+  .atBatName { font-size: 15px; }
+  .diamond { --d: min(110px, 34vw, 17dvh); }
   .lsNames, .lsTotals { grid-auto-rows: 19px; }
   .lsInnings { grid-template-rows: repeat(3, 19px); }
 }

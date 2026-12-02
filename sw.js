@@ -1,12 +1,13 @@
 // Service worker: hace que la app funcione sin conexión.
 // Al cambiar cualquier archivo, subir VERSION para que los celulares bajen la nueva.
-const VERSION = "bt-v2.0.0";
+const VERSION = "bt-v2.1.0";
 const FILES = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./game.js",
+  "./stats.js",
   "./manifest.webmanifest",
   "./icons/icon.svg",
   "./icons/icon-192.png",

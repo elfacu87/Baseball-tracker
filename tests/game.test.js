@@ -4,17 +4,18 @@ import assert from "node:assert/strict";
 import * as G from "../game.js";
 
 const outs = (s, n) => { for (let i = 0; i < n; i++) G.batterOut(s); };
+const occ = (s) => s.bases.map(Boolean);
 const walk = (s) => { for (let i = 0; i < 4; i++) G.ball(s); };
 
 test("cuarta bola: base por bolas con avance forzado", () => {
   const s = G.newGame();
   walk(s);
-  assert.deepEqual(s.bases, [true, false, false]);
+  assert.deepEqual(occ(s), [true, false, false]);
   assert.equal(s.balls, 0);
-  s.bases = [false, true, false]; // corredor en 2ª, no forzado
+  s.bases = [null, { p: null }, null]; // corredor en 2ª, no forzado
   walk(s);
-  assert.deepEqual(s.bases, [true, true, false]);
-  s.bases = [true, true, true];
+  assert.deepEqual(occ(s), [true, true, false]);
+  s.bases = [{ p: null }, { p: null }, { p: null }];
   walk(s);
   assert.equal(G.total(s, "visit"), 1, "con bases llenas entra una");
 });
@@ -33,17 +34,17 @@ test("3 outs cambia de lado y limpia bases", () => {
   G.hit(s, 2);
   outs(s, 3);
   assert.equal(s.half, "bot");
-  assert.deepEqual(s.bases, [false, false, false]);
+  assert.deepEqual(occ(s), [false, false, false]);
   assert.equal(G.cellText(s, "visit", 0), "0");
 });
 
 test("hits avanzan corredores y cuentan H", () => {
   const s = G.newGame();
   G.hit(s, 1); G.hit(s, 1);
-  assert.deepEqual(s.bases, [true, true, false]);
+  assert.deepEqual(occ(s), [true, true, false]);
   G.hit(s, 2); // los dos corredores avanzan 2: de 2ª anota, de 1ª a 3ª
   assert.equal(G.total(s, "visit"), 1);
-  assert.deepEqual(s.bases, [false, true, true]);
+  assert.deepEqual(occ(s), [false, true, true]);
   G.hit(s, 4);
   assert.equal(G.total(s, "visit"), 4);
   assert.equal(s.hits.visit, 4);
@@ -53,13 +54,13 @@ test("error se anota al equipo que defiende", () => {
   const s = G.newGame();
   G.fieldError(s);
   assert.equal(s.errors.home, 1);
-  assert.deepEqual(s.bases, [true, false, false]);
+  assert.deepEqual(occ(s), [true, false, false]);
 });
 
 test("out de corredor no resetea la cuenta del bateador", () => {
   const s = G.newGame();
   G.ball(s); G.strike(s);
-  G.toggleBase(s, 0);
+  G.placeRunner(s, 0);
   G.runnerOut(s, 0);
   assert.equal(s.outs, 1);
   assert.equal(s.balls, 1);
