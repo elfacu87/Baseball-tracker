@@ -34,6 +34,7 @@ export function newGame(prev) {
     hits: { visit: 0, home: 0 },
     errors: { visit: 0, home: 0 },
     final: false,
+    endedEarly: false, // terminado a mano (por tiempo), antes de las entradas pactadas
     pa: null, // turno en curso de mi equipo: { p, pitches }
     leadoff: null, // bateador que quedó a mitad de turno por el 3er out
     events: [],
@@ -275,6 +276,24 @@ function moveUp(s, i) {
   return null;
 }
 
+// Mover a mano a cualquier base libre (adelante o atrás); 3 = home (anota).
+// No cuenta como robo: para eso está stealBase.
+export const HOME = 3;
+export function canMoveTo(s, from, to) {
+  return !s.final && !!s.bases[from] && from !== to && (to === HOME || !s.bases[to]);
+}
+export function moveRunner(s, from, to) {
+  if (!canMoveTo(s, from, to)) return null;
+  const r = s.bases[from];
+  s.bases[from] = null;
+  if (to === HOME) {
+    score(s, [r]);
+    return "run";
+  }
+  s.bases[to] = r;
+  return null;
+}
+
 // Avanza sin robo: wild pitch, passed ball, error en tiro, etc.
 export function advanceRunner(s, i) {
   if (s.final || !canAdvance(s, i)) return null;
@@ -342,8 +361,22 @@ export function prevHalf(s) {
   }
 }
 
+// Terminar antes de tiempo (en ligas de chicos muchas veces se corta por hora).
+// Queda como está: la media entrada en curso cuenta con lo que se anotó.
+export function endGame(s) {
+  if (s.final) return null;
+  closeHalfCell(s);
+  dropPA(s);
+  s.bases = [null, null, null];
+  resetCount(s);
+  s.final = true;
+  s.endedEarly = true;
+  return "ended";
+}
+
 export function resume(s) {
   s.final = false;
+  s.endedEarly = false;
 }
 
 // ---- Orden al bate ----
@@ -377,7 +410,7 @@ export function cellText(s, team, inningIdx) {
   if (isCurrent) return String(v || 0);
   if (v != null) return String(v);
   // El local no bateó la baja final porque ya ganaba.
-  if (s.final && team === "home" && inningIdx === s.inning - 1 && s.half === "top") return "X";
+  if (s.final && !s.endedEarly && team === "home" && inningIdx === s.inning - 1 && s.half === "top") return "X";
   return "";
 }
 

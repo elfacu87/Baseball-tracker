@@ -82,10 +82,11 @@
       </button>
       <div class="diamond" id="diamond">
         <div class="infield" aria-hidden="true"></div>
-        <button class="base b2" data-base="1" aria-label="Segunda base"></button>
-        <button class="base b3" data-base="2" aria-label="Tercera base"></button>
-        <button class="base b1" data-base="0" aria-label="Primera base"></button>
+        <button class="base b2" data-base="1" data-drop="1" aria-label="Segunda base"></button>
+        <button class="base b3" data-base="2" data-drop="2" aria-label="Tercera base"></button>
+        <button class="base b1" data-base="0" data-drop="0" aria-label="Primera base"></button>
         <div class="plate" aria-hidden="true"></div>
+        <div class="homeDrop" data-drop="3" aria-hidden="true"></div>
       </div>
 
       <div class="countBox">
@@ -158,7 +159,9 @@
       <button class="pill danger" data-runner="out">Out (otro)</button>
       <button class="pill" data-runner="remove">Quitar</button>
     </div>
-    <p class="hint">"Avanza" es sin robo: wild pitch, passed ball o error en el tiro.</p>
+    <div class="chipsLabel">Llevar a</div>
+    <div class="segmented" id="moveSeg"></div>
+    <p class="hint">"Avanza" y "Llevar a" son sin robo (wild pitch, passed ball, error en el tiro). También podés arrastrar al corredor con el dedo.</p>
   </div>
 
   <div class="sheet" id="inningSheet" hidden role="dialog" aria-labelledby="inningSheetTitle">
@@ -205,9 +208,20 @@
       </div>
       <input type="file" id="restoreInput" accept="application/json,.json" hidden />
     </div>
+    <button class="pill wide" id="endGameBtn">Terminar partido (por tiempo)</button>
     <div class="sheetGrid two">
       <button class="pill" id="resetClockBtn">Reiniciar reloj</button>
       <button class="pill danger" id="newGameBtn">Nuevo partido</button>
+    </div>
+  </div>
+
+  <div class="sheet" id="endSheet" hidden role="alertdialog" aria-labelledby="endTitle">
+    <div class="sheetGrab"></div>
+    <h2 class="sheetTitle" id="endTitle">¿Terminar el partido acá?</h2>
+    <p class="hint" id="endHint"></p>
+    <div class="sheetGrid two">
+      <button class="pill" data-close>Cancelar</button>
+      <button class="pill primary" id="endYes">Sí, terminar</button>
     </div>
   </div>
 

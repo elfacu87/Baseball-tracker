@@ -438,7 +438,32 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
   border: 1px solid var(--line);
   font-weight: 800;
 }
+.segmented button:disabled { opacity: .3; }
 .segmented button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* ===== Arrastrar corredores ===== */
+.base { touch-action: none; }
+.homeDrop {
+  position: absolute;
+  left: 50%; top: 82%;
+  width: 26%; height: 26%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+.dropTarget { outline: 3px dashed var(--accent); outline-offset: 4px; }
+.base.dragFrom { opacity: .35; }
+.ghostRunner {
+  position: fixed;
+  z-index: 60;
+  width: 40px; height: 40px;
+  margin: -20px 0 0 -20px;
+  border-radius: 50%;
+  background: var(--runner);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .4);
+  pointer-events: none;
+  display: grid; place-items: center;
+  font-weight: 900; font-size: 13px; color: #1b1300;
+}
 
 /* ===== Al bate ===== */
 .topRight { display: flex; gap: 8px; }

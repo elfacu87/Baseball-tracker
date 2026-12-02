@@ -18,7 +18,7 @@ Marcador de béisbol para seguir partidos desde la tribuna. Es una PWA: se insta
 1. En el menú ☰, en **Mi equipo**, elegí de qué lado está tu equipo (cambia según el partido).
 2. Cada vez que batea tu equipo aparece **¿Quién batea?**. Sugiere el siguiente del orden (cuando ya dio la vuelta) y muestra los que ya batearon con su número. También podés agregar un nombre nuevo o seguir sin nombre. La barra **Al bate** muestra quién está y cuántos lanzamientos vio. Tocándola se cambia.
 3. Cada turno guarda el resultado (1B, 2B, 3B, HR, BB, golpeado, ponche, out, llegó por error), los lanzamientos y las carreras impulsadas.
-4. Tocando una base ocupada: **Roba** (base robada), **Out robando**, **Avanza** sin robo (wild pitch, passed ball), **Anota**, **Out** u **Quitar**. Las carreras anotadas, los robos y los atrapados robando quedan a nombre del corredor.
+4. Tocando una base ocupada: **Roba** (base robada), **Out robando**, **Avanza** sin robo (wild pitch, passed ball), **Anota**, **Out** u **Quitar**. Las carreras anotadas, los robos y los atrapados robando quedan a nombre del corredor. Para mover a un corredor a mano, arrastralo con el dedo a otra base (o a home para que anote), o usá **Llevar a** en la misma hoja. Sirve también para volverlo atrás.
 5. El botón 📊 muestra la tabla de **este partido** o de la **temporada**, con **Compartir resumen** para WhatsApp ("Mauro: 2-3, 2B, BB, 2 CA, 1 BR"). Tocando un nombre se corrige.
 
 Del rival no se guarda nada por jugador.

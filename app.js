@@ -44,7 +44,7 @@ function loadGame() {
 // Lo que se guarda de cada partido en la temporada (también lo usa el PDF).
 function seasonEntry(s) {
   return {
-    id: s.id, date: s.date, teams: s.teams, myTeam: s.myTeam, final: s.final, innings: s.innings,
+    id: s.id, date: s.date, teams: s.teams, myTeam: s.myTeam, final: s.final, endedEarly: s.endedEarly, innings: s.innings,
     score: { visit: G.total(s, "visit"), home: G.total(s, "home") },
     runs: s.runs, hits: s.hits, errors: s.errors,
     events: s.events,
@@ -167,6 +167,7 @@ function render() {
   $("inningNum").textContent = s.inning;
   $("inningSheetVal").textContent = halfLabel();
   $("prevHalfBtn").disabled = s.inning === 1 && s.half === "top";
+  $("endGameBtn").disabled = s.final;
 
   // Al bate (solo mi equipo)
   const atBat = $("atBatBtn");
@@ -184,8 +185,8 @@ function render() {
   $("pad").classList.toggle("locked", s.final);
   if (s.final) {
     const v = runs.visit, hm = runs.home;
-    $("finalScore").textContent = v === hm ? `Empate ${v}–${hm}`
-      : v > hm ? `Ganó ${s.teams.visit} ${v}–${hm}` : `Ganó ${s.teams.home} ${hm}–${v}`;
+    $("finalScore").textContent = (v === hm ? `Empate ${v}–${hm}`
+      : v > hm ? `Ganó ${s.teams.visit} ${v}–${hm}` : `Ganó ${s.teams.home} ${hm}–${v}`) + (s.endedEarly ? " · por tiempo" : "");
   }
 
   $("undoBtn").disabled = history.length === 0;
@@ -316,8 +317,62 @@ document.querySelectorAll(".countRow").forEach((row) => {
 const BASE_NAMES = ["1ª", "2ª", "3ª"];
 let activeBase = null;
 
+// Arrastrar un corredor con el dedo hasta otra base (o home para anotar).
+// Si el dedo casi no se movió, cuenta como toque normal.
+let drag = null;
+let suppressClick = false;
+
+function dropTargetAt(x, y) {
+  const el = document.elementFromPoint(x, y)?.closest("[data-drop]");
+  return el && $("diamond").contains(el) ? el : null;
+}
+function clearDropHighlight() {
+  document.querySelectorAll(".dropTarget").forEach((e) => e.classList.remove("dropTarget"));
+}
+
 document.querySelectorAll(".base").forEach((b) => {
+  b.addEventListener("pointerdown", (e) => {
+    const i = Number(b.dataset.base);
+    if (state.final || !state.bases[i]) return;
+    drag = { from: i, x: e.clientX, y: e.clientY, ghost: null, el: b };
+    b.setPointerCapture?.(e.pointerId);
+  });
+  b.addEventListener("pointermove", (e) => {
+    if (!drag || drag.el !== b) return;
+    if (!drag.ghost) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 12) return;
+      const name = state.bases[drag.from].p ? playerName(state.bases[drag.from].p) : "";
+      drag.ghost = h("div", { className: "ghostRunner", textContent: name.slice(0, 3) });
+      document.body.append(drag.ghost);
+      b.classList.add("dragFrom");
+    }
+    drag.ghost.style.left = e.clientX + "px";
+    drag.ghost.style.top = e.clientY + "px";
+    clearDropHighlight();
+    const t = dropTargetAt(e.clientX, e.clientY);
+    if (t && G.canMoveTo(state, drag.from, Number(t.dataset.drop))) t.classList.add("dropTarget");
+  });
+  const endDrag = (e, cancel) => {
+    if (!drag || drag.el !== b) return;
+    const d = drag;
+    drag = null;
+    clearDropHighlight();
+    b.classList.remove("dragFrom");
+    if (!d.ghost) return; // fue un toque: lo maneja el click
+    d.ghost.remove();
+    // El navegador manda un "click" justo después de soltar: ese se ignora.
+    suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 80);
+    if (cancel) return;
+    const t = dropTargetAt(e.clientX, e.clientY);
+    const to = t ? Number(t.dataset.drop) : null;
+    if (to != null && G.canMoveTo(state, d.from, to)) commit((s) => G.moveRunner(s, d.from, to));
+  };
+  b.addEventListener("pointerup", (e) => endDrag(e, false));
+  b.addEventListener("pointercancel", (e) => endDrag(e, true));
+
   b.addEventListener("click", () => {
+    if (suppressClick) { suppressClick = false; return; }
     if (state.final) return;
     const i = Number(b.dataset.base);
     const runner = state.bases[i];
@@ -329,6 +384,11 @@ document.querySelectorAll(".base").forEach((b) => {
     $("advBtn").textContent = `Avanza a ${next}`;
     $("stealBtn").textContent = `Roba ${next}`;
     $("advBtn").disabled = $("stealBtn").disabled = !G.canAdvance(state, i);
+    $("moveSeg").replaceChildren(...["1ª", "2ª", "3ª", "Home"].map((label, to) => {
+      const btn = h("button", { textContent: label, disabled: !G.canMoveTo(state, i, to) });
+      btn.onclick = () => { closeSheet(); commit((s) => G.moveRunner(s, i, to)); };
+      return btn;
+    }));
     showSheet("baseSheet");
   });
 });
@@ -654,6 +714,13 @@ for (const id of ["visitInput", "homeInput"]) {
 }
 $("resetClockBtn").addEventListener("click", () => { resetClock(); closeSheet(); render(); toast("Reloj en cero"); });
 $("newGameBtn").addEventListener("click", () => showSheet("confirmSheet"));
+$("endGameBtn").addEventListener("click", () => {
+  const v = G.total(state, "visit"), hm = G.total(state, "home");
+  $("endHint").textContent = `Queda ${state.teams.visit} ${v} – ${hm} ${state.teams.home}, en la ${state.half === "top" ? "alta" : "baja"} de la ${state.inning}ª. `
+    + 'Se guardan las estadísticas hasta acá. Si te equivocás, "Seguir jugando" o Deshacer lo vuelven atrás.';
+  showSheet("endSheet");
+});
+$("endYes").addEventListener("click", () => { closeSheet(); commit(G.endGame); });
 $("confirmNo").addEventListener("click", closeSheet);
 $("confirmYes").addEventListener("click", () => {
   closeSheet();
