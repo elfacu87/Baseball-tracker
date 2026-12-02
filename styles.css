@@ -295,6 +295,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
 }
 .finalScore { font-size: 22px; font-weight: 900; }
 .finalBtns { display: flex; gap: 10px; margin-top: 4px; }
+#finalPdfBtn { min-width: 220px; margin-top: 4px; }
+.hint.tight { margin: 0 0 8px; }
+.hint.warn { color: var(--strike); font-weight: 700; }
+.gamesList .pdf { min-height: 36px; padding: 0 10px; color: var(--accent); font-weight: 800; border-radius: 8px; }
+.pill.busy { opacity: .6; pointer-events: none; }
 
 /* ===== Botonera ===== */
 .pad {
@@ -523,6 +528,11 @@ textarea { width: 100%; font-size: 15px; font-weight: 600; resize: none; }
   .countBox { gap: 6px; }
   .inningBadge { height: 34px; font-size: 18px; }
   .atBat { min-height: 34px; }
+  .finalOverlay { gap: 4px; padding: 6px; }
+  .finalTag { display: none; }
+  .finalScore { font-size: 19px; }
+  .finalOverlay .pill { min-height: 40px; }
+  .finalBtns { gap: 8px; margin-top: 0; }
   .diamond { --d: min(140px, 40vw, 18dvh); }
 }
 
@@ -542,6 +552,11 @@ textarea { width: 100%; font-size: 15px; font-weight: 600; resize: none; }
   .undo { min-height: 34px; font-size: 14px; }
   .atBat { min-height: 30px; }
   .atBatName { font-size: 15px; }
+  .finalOverlay { gap: 4px; padding: 6px; }
+  .finalTag { display: none; }
+  .finalScore { font-size: 18px; }
+  .finalOverlay .pill { min-height: 38px; font-size: 15px; }
+  .finalBtns { gap: 6px; margin-top: 0; }
   .diamond { --d: min(110px, 34vw, 17dvh); }
   .lsNames, .lsTotals { grid-auto-rows: 19px; }
   .lsInnings { grid-template-rows: repeat(3, 19px); }

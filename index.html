@@ -109,9 +109,10 @@
       <div class="finalOverlay" id="finalOverlay" hidden>
         <div class="finalTag">FINAL</div>
         <div class="finalScore" id="finalScore"></div>
+        <button class="pill primary" id="finalPdfBtn" hidden>PDF del partido</button>
         <div class="finalBtns">
           <button class="pill" id="resumeBtn">Seguir jugando</button>
-          <button class="pill primary" id="finalNewBtn">Nuevo partido</button>
+          <button class="pill" id="finalNewBtn">Nuevo partido</button>
         </div>
       </div>
     </section>
@@ -195,6 +196,15 @@
       <span>Entradas por partido</span>
       <div class="segmented" id="inningsSeg"></div>
     </div>
+    <div class="field">
+      <span>Tus datos</span>
+      <p class="hint tight" id="backupInfo"></p>
+      <div class="sheetGrid">
+        <button class="pill" id="backupBtn">Guardar copia</button>
+        <button class="pill" id="restoreBtn">Restaurar copia</button>
+      </div>
+      <input type="file" id="restoreInput" accept="application/json,.json" hidden />
+    </div>
     <div class="sheetGrid two">
       <button class="pill" id="resetClockBtn">Reiniciar reloj</button>
       <button class="pill danger" id="newGameBtn">Nuevo partido</button>
@@ -236,9 +246,10 @@
     <div class="statsWrap"><table class="statsTable" id="statsTable"></table></div>
     <p class="hint" id="statsEmpty" hidden></p>
     <div class="sheetGrid two">
-      <button class="pill primary" id="shareBtn">Compartir resumen</button>
-      <button class="pill" id="legendBtn">¿Qué es cada columna?</button>
+      <button class="pill primary" id="pdfBtn">PDF</button>
+      <button class="pill" id="shareBtn">Resumen para WhatsApp</button>
     </div>
+    <button class="pill wide ghost" id="legendBtn">¿Qué es cada columna?</button>
     <dl class="legend" id="legend" hidden></dl>
     <div id="gamesBox" hidden>
       <div class="chipsLabel">Partidos de la temporada</div>

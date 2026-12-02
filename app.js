@@ -1,5 +1,6 @@
 import * as G from "./game.js";
 import { COLUMNS, computeStats, formatValue, summaryLine } from "./stats.js";
+import { gamePDF, seasonPDF, deliverFile } from "./report.js";
 
 // ===== Guardado =====
 const KEY = {
@@ -9,6 +10,7 @@ const KEY = {
   roster: "bt_roster",
   season: "bt_season",
   theme: "bt_theme",
+  backup: "bt_last_backup",
   v1: "baseball_tracker_final_center_timer_v1",
 };
 const MAX_HISTORY = 100;
@@ -39,15 +41,20 @@ function loadGame() {
   return G.newGame();
 }
 
+// Lo que se guarda de cada partido en la temporada (también lo usa el PDF).
+function seasonEntry(s) {
+  return {
+    id: s.id, date: s.date, teams: s.teams, myTeam: s.myTeam, final: s.final, innings: s.innings,
+    score: { visit: G.total(s, "visit"), home: G.total(s, "home") },
+    runs: s.runs, hits: s.hits, errors: s.errors,
+    events: s.events,
+  };
+}
+
 function persist() {
   // El partido en curso siempre está dentro de la temporada, así las estadísticas están al día.
-  if (state.events.length) {
-    season[state.id] = {
-      id: state.id, date: state.date, teams: state.teams, myTeam: state.myTeam,
-      score: { visit: G.total(state, "visit"), home: G.total(state, "home") },
-      events: state.events,
-    };
-  } else delete season[state.id];
+  if (state.events.length) season[state.id] = seasonEntry(state);
+  else delete season[state.id];
   store.set(KEY.game, state);
   store.set(KEY.history, history);
   store.set(KEY.clock, clock);
@@ -173,6 +180,7 @@ function render() {
 
   // Final
   $("finalOverlay").hidden = !s.final;
+  $("finalPdfBtn").hidden = !s.events.length;
   $("pad").classList.toggle("locked", s.final);
   if (s.final) {
     const v = runs.visit, hm = runs.home;
@@ -350,6 +358,7 @@ $("runMinusBtn").addEventListener("click", () => commit((s) => G.addRuns(s, -1))
 // ===== Final =====
 $("resumeBtn").addEventListener("click", () => commit(G.resume));
 $("finalNewBtn").addEventListener("click", () => showSheet("confirmSheet"));
+$("finalPdfBtn").addEventListener("click", (e) => exportPDF(e.currentTarget, () => gamePDF(seasonEntry(state), playerName)));
 
 // ===== Elegir bateador =====
 // Se pregunta una sola vez por turno: si se cierra con "Después", no insiste.
@@ -449,6 +458,8 @@ function renderStats() {
     ? "Todavía no hay turnos terminados."
     : 'Elegí "Mi equipo" en el menú ☰ y anotá quién batea.';
   $("shareBtn").disabled = !named.length;
+  $("pdfBtn").disabled = !rows.length;
+  $("pdfBtn").textContent = statsView === "game" ? "PDF del partido" : "PDF de la temporada";
 
   $("legend").replaceChildren(...cols.flatMap(([, label, desc]) => [h("dt", { textContent: label }), h("dd", { textContent: desc })]));
 
@@ -460,6 +471,9 @@ function renderStats() {
       const me = g.myTeam || "visit", them = me === "visit" ? "home" : "visit";
       const label = `${g.date.split("-").reverse().slice(0, 2).join("/")} · vs ${g.teams[them]} ${g.score[me]}–${g.score[them]}`;
       const li = h("li", {}, h("span", { textContent: label }));
+      const pdf = h("button", { className: "pdf", textContent: "PDF" });
+      pdf.onclick = () => exportPDF(pdf, () => gamePDF(g, playerName));
+      li.append(pdf);
       if (g.id === state.id) li.append(h("small", { textContent: "en curso" }));
       else {
         const del = h("button", { className: "del", textContent: "Borrar" });
@@ -483,6 +497,27 @@ function shareText() {
   const lines = rows.filter((r) => r.p).sort((a, b) => b.PA - a.PA).map((r) => summaryLine(r, playerName(r.p)));
   return `⚾ ${title}\n\n${lines.join("\n")}`;
 }
+
+// ===== PDF =====
+async function exportPDF(btn, build) {
+  if (btn.classList.contains("busy")) return;
+  const label = btn.textContent;
+  btn.classList.add("busy");
+  btn.textContent = "Armando…";
+  try {
+    const { doc, filename } = await build();
+    const how = await deliverFile(doc.output("blob"), filename);
+    if (how === "downloaded") toast("PDF descargado");
+  } catch (err) {
+    console.error(err);
+    toast("No se pudo armar el PDF");
+  } finally {
+    btn.classList.remove("busy");
+    btn.textContent = label;
+  }
+}
+$("pdfBtn").addEventListener("click", (e) => exportPDF(e.currentTarget, () =>
+  statsView === "game" ? gamePDF(seasonEntry(state), playerName) : seasonPDF(Object.values(season), playerName)));
 
 $("statsBtn").addEventListener("click", () => { renderStats(); showSheet("statsSheet"); });
 $("statsSeg").addEventListener("click", (e) => {
@@ -527,6 +562,58 @@ $("hidePlayerBtn").addEventListener("click", () => {
   closeSheet();
 });
 
+// ===== Copia de seguridad =====
+// Los datos viven en el celular. Una copia es un archivo .json con jugadores y
+// temporada: se guarda en Archivos/Drive/WhatsApp y se puede restaurar en otro celu.
+function renderBackupInfo() {
+  const last = store.get(KEY.backup, null);
+  const games = Object.keys(season).length;
+  const days = last ? Math.floor((Date.now() - last) / 86400000) : null;
+  const info = $("backupInfo");
+  info.textContent = last
+    ? `Última copia: ${days === 0 ? "hoy" : days === 1 ? "ayer" : `hace ${days} días`} · ${games} ${games === 1 ? "partido guardado" : "partidos guardados"}`
+    : games ? `Nunca guardaste una copia · ${games} ${games === 1 ? "partido" : "partidos"} solo en este celular` : "Todavía no hay partidos con estadísticas.";
+  info.classList.toggle("warn", games > 0 && (days == null || days > 7));
+}
+
+$("backupBtn").addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  const data = { app: "baseball-tracker", v: 1, savedAt: new Date().toISOString(), roster, season, game: state };
+  const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+  const d = new Date(), p = (n) => String(n).padStart(2, "0");
+  const how = await deliverFile(blob, `baseball-copia-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`);
+  if (how !== "cancelled") {
+    store.set(KEY.backup, Date.now());
+    renderBackupInfo();
+    toast("Copia guardada");
+  }
+  btn.blur();
+});
+$("restoreBtn").addEventListener("click", () => $("restoreInput").click());
+$("restoreInput").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data?.app !== "baseball-tracker" || typeof data.season !== "object") throw new Error("formato");
+    // Se suma a lo que ya hay: no se pierde nada de este celular.
+    let newGames = 0, newPlayers = 0;
+    for (const p of data.roster || []) {
+      if (p?.id && !roster.some((x) => x.id === p.id)) { roster.push({ id: p.id, name: String(p.name || "Jugador").slice(0, 18) }); newPlayers++; }
+    }
+    for (const [id, g] of Object.entries(data.season)) {
+      if (g?.events && !season[id]) { season[id] = g; newGames++; }
+    }
+    saveRoster();
+    persist();
+    renderBackupInfo();
+    toast(`Restaurado: ${newGames} ${newGames === 1 ? "partido" : "partidos"}, ${newPlayers} ${newPlayers === 1 ? "jugador" : "jugadores"}`);
+  } catch {
+    toast("Ese archivo no es una copia válida");
+  }
+});
+
 // ===== Menú =====
 function segmented(box, options, current, onPick) {
   box.replaceChildren(...options.map(([value, label]) => {
@@ -553,7 +640,7 @@ function commitTeamNames() {
 }
 onClose.menuSheet = commitTeamNames;
 
-$("menuBtn").addEventListener("click", () => { buildMenu(); showSheet("menuSheet"); });
+$("menuBtn").addEventListener("click", () => { buildMenu(); renderBackupInfo(); showSheet("menuSheet"); });
 $("visitInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("homeInput").focus(); });
 $("homeInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { $("homeInput").blur(); closeSheet(); } });
 // Al escribir los nombres, que el selector de "Mi equipo" los muestre al toque
@@ -600,6 +687,9 @@ try { applyTheme(localStorage.getItem(KEY.theme)); } catch { applyTheme("night")
 tick();
 render();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) renderClock(); });
+
+// Pedirle al navegador que no borre los datos por falta de espacio.
+navigator.storage?.persist?.().catch(() => {});
 
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
