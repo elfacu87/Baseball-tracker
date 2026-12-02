@@ -205,9 +205,20 @@
       </div>
       <input type="file" id="restoreInput" accept="application/json,.json" hidden />
     </div>
+    <button class="pill wide" id="endGameBtn">Terminar partido (por tiempo)</button>
     <div class="sheetGrid two">
       <button class="pill" id="resetClockBtn">Reiniciar reloj</button>
       <button class="pill danger" id="newGameBtn">Nuevo partido</button>
+    </div>
+  </div>
+
+  <div class="sheet" id="endSheet" hidden role="alertdialog" aria-labelledby="endTitle">
+    <div class="sheetGrab"></div>
+    <h2 class="sheetTitle" id="endTitle">¿Terminar el partido acá?</h2>
+    <p class="hint" id="endHint"></p>
+    <div class="sheetGrid two">
+      <button class="pill" data-close>Cancelar</button>
+      <button class="pill primary" id="endYes">Sí, terminar</button>
     </div>
   </div>
 

@@ -44,7 +44,7 @@ function loadGame() {
 // Lo que se guarda de cada partido en la temporada (también lo usa el PDF).
 function seasonEntry(s) {
   return {
-    id: s.id, date: s.date, teams: s.teams, myTeam: s.myTeam, final: s.final, innings: s.innings,
+    id: s.id, date: s.date, teams: s.teams, myTeam: s.myTeam, final: s.final, endedEarly: s.endedEarly, innings: s.innings,
     score: { visit: G.total(s, "visit"), home: G.total(s, "home") },
     runs: s.runs, hits: s.hits, errors: s.errors,
     events: s.events,
@@ -167,6 +167,7 @@ function render() {
   $("inningNum").textContent = s.inning;
   $("inningSheetVal").textContent = halfLabel();
   $("prevHalfBtn").disabled = s.inning === 1 && s.half === "top";
+  $("endGameBtn").disabled = s.final;
 
   // Al bate (solo mi equipo)
   const atBat = $("atBatBtn");
@@ -184,8 +185,8 @@ function render() {
   $("pad").classList.toggle("locked", s.final);
   if (s.final) {
     const v = runs.visit, hm = runs.home;
-    $("finalScore").textContent = v === hm ? `Empate ${v}–${hm}`
-      : v > hm ? `Ganó ${s.teams.visit} ${v}–${hm}` : `Ganó ${s.teams.home} ${hm}–${v}`;
+    $("finalScore").textContent = (v === hm ? `Empate ${v}–${hm}`
+      : v > hm ? `Ganó ${s.teams.visit} ${v}–${hm}` : `Ganó ${s.teams.home} ${hm}–${v}`) + (s.endedEarly ? " · por tiempo" : "");
   }
 
   $("undoBtn").disabled = history.length === 0;
@@ -654,6 +655,13 @@ for (const id of ["visitInput", "homeInput"]) {
 }
 $("resetClockBtn").addEventListener("click", () => { resetClock(); closeSheet(); render(); toast("Reloj en cero"); });
 $("newGameBtn").addEventListener("click", () => showSheet("confirmSheet"));
+$("endGameBtn").addEventListener("click", () => {
+  const v = G.total(state, "visit"), hm = G.total(state, "home");
+  $("endHint").textContent = `Queda ${state.teams.visit} ${v} – ${hm} ${state.teams.home}, en la ${state.half === "top" ? "alta" : "baja"} de la ${state.inning}ª. `
+    + 'Se guardan las estadísticas hasta acá. Si te equivocás, "Seguir jugando" o Deshacer lo vuelven atrás.';
+  showSheet("endSheet");
+});
+$("endYes").addEventListener("click", () => { closeSheet(); commit(G.endGame); });
 $("confirmNo").addEventListener("click", closeSheet);
 $("confirmYes").addEventListener("click", () => {
   closeSheet();

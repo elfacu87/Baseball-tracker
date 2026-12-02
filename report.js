@@ -128,12 +128,12 @@ export async function gamePDF(g, nameOf) {
   const score = g.score;
   const result = score[me] > score[them] ? "Ganó" : score[me] < score[them] ? "Perdió" : "Empató";
   let y = header(doc, `${g.teams[me]} ${score[me]} - ${score[them]} ${g.teams[them]}`,
-    `${fmtDate(g.date)} · ${g.teams[me]} ${result.toLowerCase()} · ${g.teams[me]} fue ${me === "visit" ? "visitante" : "local"}`);
+    `${fmtDate(g.date)} · ${g.teams[me]} ${result.toLowerCase()}${g.endedEarly ? ` · terminado por tiempo en la ${(g.runs ? Math.max(g.runs.visit.length, g.runs.home.length) : "")}ª entrada` : ""} · ${g.teams[me]} fue ${me === "visit" ? "visitante" : "local"}`);
 
   // Tablero por entrada
   if (g.runs) {
     const n = Math.max(g.innings || 0, g.runs.visit.length, g.runs.home.length);
-    const cell = (t, i) => (g.runs[t][i] == null ? (g.final && t === "home" && i === n - 1 && g.runs.visit[i] != null ? "X" : "") : String(g.runs[t][i]));
+    const cell = (t, i) => (g.runs[t][i] == null ? (g.final && !g.endedEarly && t === "home" && i === n - 1 && g.runs.visit[i] != null ? "X" : "") : String(g.runs[t][i]));
     const row = (t) => [g.teams[t], ...Array.from({ length: n }, (_, i) => cell(t, i)), score[t], g.hits?.[t] ?? "", g.errors?.[t] ?? ""];
     doc.autoTable({
       ...tableStyle,

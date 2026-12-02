@@ -95,6 +95,21 @@ test("empate tras la última entrada va a extras", () => {
   assert.equal(s.final, true, "visita gana en el 6to");
 });
 
+test("terminar por tiempo: queda final sin X y se puede retomar", () => {
+  const s = G.newGame();
+  s.innings = 6;
+  outs(s, 3); G.addRuns(s, 2); outs(s, 3); // local 2-0
+  G.hit(s, 1); // alta 2 en curso
+  G.endGame(s);
+  assert.equal(s.final, true);
+  assert.deepEqual(occ(s), [false, false, false]);
+  assert.equal(G.cellText(s, "visit", 1), "0");
+  assert.equal(G.cellText(s, "home", 1), "", "sin X: no se jugó por tiempo");
+  G.resume(s);
+  assert.equal(s.final, false);
+  assert.equal(s.endedEarly, false);
+});
+
 test("final bloquea jugadas; resume las habilita", () => {
   const s = G.newGame();
   s.final = true;

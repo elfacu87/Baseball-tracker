@@ -34,6 +34,7 @@ export function newGame(prev) {
     hits: { visit: 0, home: 0 },
     errors: { visit: 0, home: 0 },
     final: false,
+    endedEarly: false, // terminado a mano (por tiempo), antes de las entradas pactadas
     pa: null, // turno en curso de mi equipo: { p, pitches }
     leadoff: null, // bateador que quedó a mitad de turno por el 3er out
     events: [],
@@ -342,8 +343,22 @@ export function prevHalf(s) {
   }
 }
 
+// Terminar antes de tiempo (en ligas de chicos muchas veces se corta por hora).
+// Queda como está: la media entrada en curso cuenta con lo que se anotó.
+export function endGame(s) {
+  if (s.final) return null;
+  closeHalfCell(s);
+  dropPA(s);
+  s.bases = [null, null, null];
+  resetCount(s);
+  s.final = true;
+  s.endedEarly = true;
+  return "ended";
+}
+
 export function resume(s) {
   s.final = false;
+  s.endedEarly = false;
 }
 
 // ---- Orden al bate ----
@@ -377,7 +392,7 @@ export function cellText(s, team, inningIdx) {
   if (isCurrent) return String(v || 0);
   if (v != null) return String(v);
   // El local no bateó la baja final porque ya ganaba.
-  if (s.final && team === "home" && inningIdx === s.inning - 1 && s.half === "top") return "X";
+  if (s.final && !s.endedEarly && team === "home" && inningIdx === s.inning - 1 && s.half === "top") return "X";
   return "";
 }
 
