@@ -1,0 +1,116 @@
+// Ejecutar con: node --test tests/*.test.js
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as G from "../game.js";
+
+const outs = (s, n) => { for (let i = 0; i < n; i++) G.batterOut(s); };
+const walk = (s) => { for (let i = 0; i < 4; i++) G.ball(s); };
+
+test("cuarta bola: base por bolas con avance forzado", () => {
+  const s = G.newGame();
+  walk(s);
+  assert.deepEqual(s.bases, [true, false, false]);
+  assert.equal(s.balls, 0);
+  s.bases = [false, true, false]; // corredor en 2ª, no forzado
+  walk(s);
+  assert.deepEqual(s.bases, [true, true, false]);
+  s.bases = [true, true, true];
+  walk(s);
+  assert.equal(G.total(s, "visit"), 1, "con bases llenas entra una");
+});
+
+test("foul con 2 strikes no suma; tercer strike es out", () => {
+  const s = G.newGame();
+  G.strike(s); G.foul(s); G.foul(s);
+  assert.equal(s.strikes, 2);
+  G.strike(s);
+  assert.equal(s.outs, 1);
+  assert.equal(s.strikes, 0);
+});
+
+test("3 outs cambia de lado y limpia bases", () => {
+  const s = G.newGame();
+  G.hit(s, 2);
+  outs(s, 3);
+  assert.equal(s.half, "bot");
+  assert.deepEqual(s.bases, [false, false, false]);
+  assert.equal(G.cellText(s, "visit", 0), "0");
+});
+
+test("hits avanzan corredores y cuentan H", () => {
+  const s = G.newGame();
+  G.hit(s, 1); G.hit(s, 1);
+  assert.deepEqual(s.bases, [true, true, false]);
+  G.hit(s, 2); // los dos corredores avanzan 2: de 2ª anota, de 1ª a 3ª
+  assert.equal(G.total(s, "visit"), 1);
+  assert.deepEqual(s.bases, [false, true, true]);
+  G.hit(s, 4);
+  assert.equal(G.total(s, "visit"), 4);
+  assert.equal(s.hits.visit, 4);
+});
+
+test("error se anota al equipo que defiende", () => {
+  const s = G.newGame();
+  G.fieldError(s);
+  assert.equal(s.errors.home, 1);
+  assert.deepEqual(s.bases, [true, false, false]);
+});
+
+test("out de corredor no resetea la cuenta del bateador", () => {
+  const s = G.newGame();
+  G.ball(s); G.strike(s);
+  G.toggleBase(s, 0);
+  G.runnerOut(s, 0);
+  assert.equal(s.outs, 1);
+  assert.equal(s.balls, 1);
+  assert.equal(s.strikes, 1);
+});
+
+test("si el local gana después de la alta de la última, termina con X", () => {
+  const s = G.newGame();
+  s.innings = 6;
+  for (let i = 0; i < 5; i++) { outs(s, 3); outs(s, 3); }
+  outs(s, 3); // alta 6 → baja 6
+  G.addRuns(s, 1); // local 1-0 en la baja 6 → walk-off
+  assert.equal(s.final, true);
+
+  const t = G.newGame();
+  t.innings = 6;
+  outs(t, 3); G.addRuns(t, 2); outs(t, 3); // local 2-0
+  for (let i = 0; i < 4; i++) { outs(t, 3); outs(t, 3); }
+  outs(t, 3); // alta 6 terminada, local gana
+  assert.equal(t.final, true);
+  assert.equal(G.cellText(t, "home", 5), "X");
+});
+
+test("empate tras la última entrada va a extras", () => {
+  const s = G.newGame();
+  s.innings = 5;
+  for (let i = 0; i < 5; i++) { outs(s, 3); outs(s, 3); }
+  assert.equal(s.final, false);
+  assert.equal(s.inning, 6);
+  assert.equal(G.columns(s), 6);
+  G.addRuns(s, 1); outs(s, 3); outs(s, 3);
+  assert.equal(s.final, true, "visita gana en el 6to");
+});
+
+test("final bloquea jugadas; resume las habilita", () => {
+  const s = G.newGame();
+  s.final = true;
+  G.ball(s);
+  assert.equal(s.balls, 0);
+  G.resume(s);
+  G.ball(s);
+  assert.equal(s.balls, 1);
+});
+
+test("migración desde la v1", () => {
+  const old = { inning: 3, half: "bot", outs: 1, balls: 2, strikes: 1,
+    teams: { visit: "Tigres", home: "Leones" },
+    runs: { visit: [1, 0, 2, 0, 0, 0, 0, 0, 0], home: [0, 3, 0, 0, 0, 0, 0, 0, 0] } };
+  const s = G.migrateV1(old);
+  assert.equal(G.total(s, "visit"), 3);
+  assert.equal(G.total(s, "home"), 3);
+  assert.equal(s.teams.home, "Leones");
+  assert.equal(G.cellText(s, "visit", 4), "", "entradas futuras quedan vacías");
+});
